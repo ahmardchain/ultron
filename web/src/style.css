@@ -1,6 +1,6 @@
 :root{
-  --ink:#111315; --muted:#68707A; --long:#0D7A43; --long-tint:#E8F5EE; --short:#C81E3A; --short-tint:#FDECEE;
-  --canvas:#F5F6F8; --line:rgba(17,19,21,.08);
+  --ink:#F2F4F7; --muted:#98A0AB; --long:#16A34A; --long-tint:rgba(22,163,74,.16); --short:#E11D48; --short-tint:rgba(225,29,72,.16);
+  --canvas:#0E1012; --line:rgba(255,255,255,.08); color-scheme:dark;
   --glass:rgba(255,255,255,.52);
   --glass-strong:rgba(255,255,255,.62);
   --rim:1px solid rgba(255,255,255,.75);
@@ -17,7 +17,7 @@ a{color:inherit}
 .muted{color:var(--muted)}
 .up{color:var(--long)} .down{color:var(--short)}
 
-/* tonal daylight backdrop so the glass refracts */
+/* flat dark canvas */
 .backdrop{position:fixed;inset:0;z-index:-1;background:#F5F6F8}
 .backdrop::after{display:none}
 @keyframes sheenbg{0%,100%{background-position:0% 0}50%{background-position:100% 0}}
@@ -192,3 +192,241 @@ input[type=range]{width:100%;accent-color:var(--ink)}
   canvas.chart{height:240px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+
+/* Dark charcoal palette (sole theme) */
+:root{
+  --ink:#F2F4F7; --muted:#98A0AB; --long:#16A34A; --long-tint:rgba(22,163,74,.16); --short:#E11D48; --short-tint:rgba(225,29,72,.16);
+  --canvas:#0E1012; --line:rgba(255,255,255,.08);
+  color-scheme:dark;
+}
+:root .backdrop{background:#0E1012}
+:root .glass{background:#16181C;border:1px solid #262A30;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+:root .glass-inner{background:#1D2026;border:1px solid #2A2F37;box-shadow:none}
+:root .sheet{background:#16181C;border:1px solid #262A30}
+
+/* Apple Liquid Glass on floating bars */
+:root .nav.glass,
+:root .tabbar.glass,
+:root .livebar.glass,
+:root .toast.glass{
+  background:rgba(28,31,36,.72);
+  -webkit-backdrop-filter:blur(28px) saturate(185%);
+  backdrop-filter:blur(28px) saturate(185%);
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.18), inset 0 -1px 1px rgba(0,0,0,.35), 0 10px 30px rgba(0,0,0,.35);
+}
+/* pills / chips */
+:root .chip.glass-inner,
+:root .chip.glass,
+:root .fchip{
+  background:rgba(28,31,36,.72);
+  -webkit-backdrop-filter:blur(28px) saturate(185%);
+  backdrop-filter:blur(28px) saturate(185%);
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.18), 0 3px 10px rgba(0,0,0,.25);
+  color:var(--ink);
+}
+:root .fchip{color:var(--muted)}
+:root .fchip.on{background:rgba(242,244,247,.92);color:#111315;border-color:rgba(255,255,255,.4)}
+/* buttons */
+:root .btn{
+  background:rgba(28,31,36,.72);
+  -webkit-backdrop-filter:blur(28px) saturate(185%);
+  backdrop-filter:blur(28px) saturate(185%);
+  border:1px solid rgba(255,255,255,.14);
+  color:var(--ink);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.18), 0 6px 18px rgba(0,0,0,.28);
+}
+:root .btn::after{background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.18) 50%,transparent 65%)}
+:root .btn:hover{background:rgba(40,44,50,.82)}
+:root .btn.primary{background:rgba(242,244,247,.92);color:#111315;border:1px solid rgba(255,255,255,.5);box-shadow:inset 0 1px 1px rgba(255,255,255,.9), 0 8px 22px rgba(0,0,0,.35)}
+:root .btn.long{background:rgba(22,163,74,.78);color:#fff;border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 1px rgba(255,255,255,.32), inset 0 -1px 1px rgba(0,0,0,.2)}
+:root .btn.short{background:rgba(225,29,72,.78);color:#fff;border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 1px rgba(255,255,255,.32), inset 0 -1px 1px rgba(0,0,0,.2)}
+:root .btn:not(.primary):not(.long):not(.short) .spin{border-color:rgba(255,255,255,.18);border-top-color:var(--ink)}
+/* segmented controls */
+:root .seg{
+  background:rgba(28,31,36,.72);
+  -webkit-backdrop-filter:blur(28px) saturate(185%);
+  backdrop-filter:blur(28px) saturate(185%);
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.12);
+}
+:root .seg .thumb{background:rgba(255,255,255,.12);box-shadow:inset 0 1px 1px rgba(255,255,255,.22), 0 2px 8px rgba(0,0,0,.3)}
+:root .seg.long .thumb{background:var(--long-tint);box-shadow:inset 0 1px 1px rgba(255,255,255,.18)}
+:root .seg.short .thumb{background:var(--short-tint);box-shadow:inset 0 1px 1px rgba(255,255,255,.18)}
+/* nav internals */
+:root .navlink:hover{background:rgba(255,255,255,.08);color:var(--ink)}
+:root .navlink.on{background:rgba(255,255,255,.12);color:var(--ink);box-shadow:inset 0 1px 1px rgba(255,255,255,.18)}
+:root .tabbar button.on{background:rgba(255,255,255,.12);color:var(--ink);box-shadow:inset 0 1px 1px rgba(255,255,255,.18)}
+:root .brand .mark{background:#F2F4F7;color:#111315}
+:root .dot{box-shadow:0 0 0 3px rgba(22,163,74,.18)}
+/* keep crests legible on dark cards */
+:root .crest{background:#F2F4F7;border-color:rgba(255,255,255,.2)}
+:root .avatar{background:#1D2026;border-color:#2A2F37}
+:root .tag.D{background:rgba(255,255,255,.08);color:var(--muted)}
+:root .icon.info{background:rgba(255,255,255,.08)}
+:root .prob div[style*="17,19,21"]{background:rgba(255,255,255,.06)!important}
+:root .scrim{background:rgba(0,0,0,.5)}
+
+/* ================= Transparent optical Liquid Glass + spring switches ================= */
+
+/* smooth colour transitions */
+body,.backdrop,.glass,.glass-inner,.sheet,.btn,.chip,.fchip,.seg,.seg .thumb,.navlink,.tabbar button,.crest,.avatar,.brand .mark,.tag,.nav-lens,.lens,.amount input{
+  transition:background-color .28s ease, color .22s ease, border-color .28s ease, box-shadow .28s ease;
+}
+
+/* floating bars: truly transparent */
+.nav.glass, .tabbar.glass, .livebar.glass, .toast.glass{
+  background:rgba(255,255,255,.28);
+  -webkit-backdrop-filter:blur(24px) saturate(210%);
+  backdrop-filter:blur(24px) saturate(210%);
+  border:1px solid rgba(255,255,255,.65);
+  box-shadow:inset 0 1.5px 1px rgba(255,255,255,.9), inset 0 -1px 1px rgba(17,19,21,.05), 0 10px 30px rgba(17,19,21,.07), 0 1px 2px rgba(17,19,21,.04);
+}
+/* pills / chips */
+.chip.glass-inner, .chip.glass, .fchip{
+  background:rgba(255,255,255,.30);
+  -webkit-backdrop-filter:blur(20px) saturate(200%);
+  backdrop-filter:blur(20px) saturate(200%);
+  border:1px solid rgba(255,255,255,.65);
+  box-shadow:inset 0 1.5px 1px rgba(255,255,255,.9), 0 3px 10px rgba(17,19,21,.05);
+}
+.fchip.on{background:rgba(17,19,21,.86);color:#fff;border-color:rgba(255,255,255,.25);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.3)}
+
+/* transparent glass buttons */
+.btn{
+  background:rgba(255,255,255,.28);
+  -webkit-backdrop-filter:blur(20px) saturate(200%);
+  backdrop-filter:blur(20px) saturate(200%);
+  border:1px solid rgba(255,255,255,.7);
+  box-shadow:inset 0 1.5px 1px rgba(255,255,255,.95), inset 0 -1px 1px rgba(17,19,21,.04), 0 6px 18px rgba(17,19,21,.06);
+  transition:transform .22s cubic-bezier(.22,1.25,.36,1), background-color .2s ease, box-shadow .2s ease, border-color .2s ease, color .22s ease;
+}
+.btn:hover{background:rgba(255,255,255,.45)}
+.btn:active{transform:scale(.96)}
+.btn.long{background:rgba(13,122,67,.74);border:1px solid rgba(255,255,255,.42);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.55), inset 0 -1px 1px rgba(0,0,0,.12), 0 8px 20px rgba(13,122,67,.16)}
+.btn.short{background:rgba(200,30,58,.74);border:1px solid rgba(255,255,255,.42);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.55), inset 0 -1px 1px rgba(0,0,0,.12), 0 8px 20px rgba(200,30,58,.16)}
+.btn.long:hover{background:rgba(13,122,67,.84)}
+.btn.short:hover{background:rgba(200,30,58,.84)}
+
+/* segmented glass with spring thumb */
+.seg{
+  background:rgba(255,255,255,.26);
+  -webkit-backdrop-filter:blur(20px) saturate(200%);
+  backdrop-filter:blur(20px) saturate(200%);
+  border:1px solid rgba(255,255,255,.65);
+  box-shadow:inset 0 1px 2px rgba(17,19,21,.04), inset 0 1.5px 1px rgba(255,255,255,.85);
+}
+.seg .thumb{
+  background:rgba(255,255,255,.62);
+  -webkit-backdrop-filter:blur(14px) saturate(200%);
+  backdrop-filter:blur(14px) saturate(200%);
+  border:1px solid rgba(255,255,255,.8);
+  box-shadow:inset 0 1.5px 1px rgba(255,255,255,1), 0 2px 8px rgba(17,19,21,.08);
+  transition:transform .38s cubic-bezier(.22,1.25,.36,1), width .38s cubic-bezier(.22,1.25,.36,1), background-color .28s ease, box-shadow .28s ease;
+}
+.seg button{transition:color .22s ease}
+.seg button:active{transform:scale(.96)}
+
+/* top nav sliding glass lens */
+.nav .links{position:relative}
+.nav-lens, .lens{
+  position:absolute;left:0;top:0;width:0;height:0;border-radius:9999px;pointer-events:none;opacity:0;z-index:0;
+  background:rgba(255,255,255,.55);
+  -webkit-backdrop-filter:blur(14px) saturate(200%);
+  backdrop-filter:blur(14px) saturate(200%);
+  border:1px solid rgba(255,255,255,.85);
+  box-shadow:inset 0 1.5px 1px rgba(255,255,255,1), 0 2px 8px rgba(17,19,21,.07);
+  transition:transform .38s cubic-bezier(.22,1.25,.36,1), width .38s cubic-bezier(.22,1.25,.36,1), height .38s cubic-bezier(.22,1.25,.36,1), opacity .2s ease, background-color .28s ease, border-color .28s ease;
+}
+.navlink{position:relative;z-index:1;transition:color .22s ease, transform .2s cubic-bezier(.22,1.25,.36,1)}
+.navlink:hover{background:transparent}
+.navlink.on{background:transparent;box-shadow:none}
+.navlink:active{transform:scale(.96)}
+
+/* league filters + chart ranges as one glass track with a sliding lens */
+.lensbar{
+  position:relative;display:inline-flex;gap:2px;padding:3px;border-radius:9999px;
+  background:rgba(255,255,255,.26);
+  -webkit-backdrop-filter:blur(20px) saturate(200%);
+  backdrop-filter:blur(20px) saturate(200%);
+  border:1px solid rgba(255,255,255,.65);
+  box-shadow:inset 0 1px 2px rgba(17,19,21,.04), inset 0 1.5px 1px rgba(255,255,255,.85);
+}
+.lensbar .fchip{position:relative;z-index:1;background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;transition:color .22s ease, transform .2s cubic-bezier(.22,1.25,.36,1)}
+.lensbar .fchip.on{background:transparent;color:#fff;border-color:transparent;box-shadow:none}
+.lensbar .fchip:active{transform:scale(.96)}
+.lensbar .lens{
+  background:rgba(17,19,21,.86);
+  border:1px solid rgba(255,255,255,.25);
+  box-shadow:inset 0 1.5px 1px rgba(255,255,255,.32), 0 2px 8px rgba(17,19,21,.14);
+}
+
+/* mobile tab bar lens */
+.tabbar .lens{background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.85)}
+.tabbar button{position:relative;z-index:1;transition:color .22s ease, transform .2s cubic-bezier(.22,1.25,.36,1)}
+.tabbar button.on{background:transparent!important;box-shadow:none!important}
+.tabbar button:active{transform:scale(.96)}
+
+/* ---------- Dark: transparent optical glass ---------- */
+:root .nav.glass,
+:root .tabbar.glass,
+:root .livebar.glass,
+:root .toast.glass{
+  background:rgba(28,31,36,.38);
+  -webkit-backdrop-filter:blur(24px) saturate(210%);
+  backdrop-filter:blur(24px) saturate(210%);
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:inset 0 1.5px 1px rgba(255,255,255,.22), inset 0 -1px 1px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+}
+:root .chip.glass-inner,
+:root .chip.glass,
+:root .fchip{
+  background:rgba(255,255,255,.07);
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.18), 0 3px 10px rgba(0,0,0,.22);
+}
+:root .fchip.on{background:rgba(242,244,247,.92);color:#111315}
+:root .btn{
+  background:rgba(255,255,255,.09);
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.22), 0 6px 18px rgba(0,0,0,.28);
+}
+:root .btn:hover{background:rgba(255,255,255,.15)}
+:root .btn.primary{background:rgba(242,244,247,.92);color:#111315;border:1px solid rgba(255,255,255,.5)}
+:root .btn.long{background:rgba(22,163,74,.74);color:#fff;border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.4), inset 0 -1px 1px rgba(0,0,0,.18)}
+:root .btn.short{background:rgba(225,29,72,.74);color:#fff;border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.4), inset 0 -1px 1px rgba(0,0,0,.18)}
+:root .seg,
+:root .lensbar{
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.12);
+}
+:root .seg .thumb{
+  background:rgba(255,255,255,.14);
+  border:1px solid rgba(255,255,255,.2);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.24), 0 2px 8px rgba(0,0,0,.3);
+}
+:root .seg.long .thumb{background:rgba(22,163,74,.26);border-color:rgba(22,163,74,.35)}
+:root .seg.short .thumb{background:rgba(225,29,72,.26);border-color:rgba(225,29,72,.35)}
+:root .nav-lens,
+:root .tabbar .lens{
+  background:rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.22), 0 2px 8px rgba(0,0,0,.3);
+}
+:root .lensbar .lens{
+  background:rgba(242,244,247,.92);
+  border:1px solid rgba(255,255,255,.5);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.9), 0 2px 8px rgba(0,0,0,.35);
+}
+:root .lensbar .fchip.on{color:#111315;background:transparent}
+
+:root .seg, :root .lensbar{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
+:root .nav-lens{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.18);box-shadow:inset 0 1px 1px rgba(255,255,255,.22), 0 2px 8px rgba(0,0,0,.3)}
+:root .seg .thumb{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.2)}
+:root .seg.long .thumb{background:rgba(22,163,74,.26);border-color:rgba(22,163,74,.35)}
+:root .seg.short .thumb{background:rgba(225,29,72,.26);border-color:rgba(225,29,72,.35)}
+.nav .btn{white-space:nowrap}
+@media(max-width:480px){ .nav{gap:8px;padding-left:12px} .nav .btn.sm{padding:7px 10px;font-size:12px} .brand{letter-spacing:.08em} }

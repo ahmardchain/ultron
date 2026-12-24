@@ -88,11 +88,12 @@ function spark(vals, w = 160, h = 44) {
   const mn = Math.min(...vals), mx = Math.max(...vals), r = mx - mn || 1;
   const pts = vals.map((v, i) => [(i / (vals.length - 1)) * w, h - 4 - ((v - mn) / r) * (h - 8)]);
   const up = vals[vals.length - 1] >= vals[0];
-  const col = up ? "#0D7A43" : "#C81E3A";
+  const col = up ? ("#16A34A") : ("#E11D48");
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline fill="none" stroke="${col}" stroke-width="1.8" points="${pts.map((p) => p.map((x) => x.toFixed(1)).join(",")).join(" ")}"/></svg>`;
 }
 const pctHTML = (p) => `<span class="${p >= 0 ? "up" : "down"}">${p >= 0 ? "+" : ""}${fmt(p)}%</span>`;
 const crest = (src, cls = "") => src ? `<img class="crest ${cls}" src="/${esc(src)}" alt="" onerror="this.style.visibility='hidden'"/>` : "";
+
 
 function renderNav() {
   const pg = S.route.page;
@@ -100,17 +101,65 @@ function renderNav() {
   const blend = S.chainErr ? "Blend: RPC error" : "Blend Yield Active";
   $("#nav").innerHTML = `
     <a class="brand" href="#/markets"><span class="mark">U</span>ULTRON</a>
-    <div class="links">${links.map(([k, l]) => `<button class="navlink ${pg === k || (pg === "club" && k === "markets") ? "on" : ""}" data-go="#/${k}">${l}</button>`).join("")}</div>
+    <div class="links"><span class="nav-lens" aria-hidden="true"></span>${links.map(([k, l]) => `<button class="navlink ${pg === k || (pg === "club" && k === "markets") ? "on" : ""}" data-go="#/${k}">${l}</button>`).join("")}</div>
     <div class="spacer"></div>
     <a class="chip glass-inner blendchip" href="${C.EXPLORER_CONTRACT(C.BLEND_POOL)}" target="_blank" rel="noopener" title="Blend testnet pool ${C.BLEND_POOL}"><span class="dot"></span><span class="lbl">${blend} · ${short(C.BLEND_POOL, 4)}</span></a>
     ${S.kp
       ? `<button class="btn sm walletbtn" data-go="#/you"><span class="mono">${fmt(C.fromStroops(S.balance))} XLM</span></button>`
       : `<button class="btn sm primary" data-demo>Try demo wallet</button>`}
   `;
-  $("#tabbar").innerHTML = links.map(([k, l]) => `<button class="${pg === k || (pg === "club" && k === "markets") ? "on" : ""}" data-go="#/${k}">${l}</button>`).join("");
+  $("#tabbar").innerHTML = `<span class="lens" aria-hidden="true"></span>` + links.map(([k, l]) => `<button class="${pg === k || (pg === "club" && k === "markets") ? "on" : ""}" data-go="#/${k}">${l}</button>`).join("");
 }
 
+// Sliding glass lenses: remember each lens position before a re-render, then glide from it.
+const lensPrev = {};
+const LENS_SEL = ".links, .filters.lensbar, .ranges.lensbar, .tabbar";
+function lensKey(c) { return c.classList.contains("links") ? "nav" : c.classList.contains("filters") ? "filters" : c.classList.contains("ranges") ? "ranges" : "tabbar"; }
+function captureLenses() {
+  document.querySelectorAll(LENS_SEL).forEach((c) => {
+    const lens = c.querySelector(":scope > .nav-lens, :scope > .lens");
+    if (lens && lens.dataset.placed) lensPrev[lensKey(c)] = { x: lens.offsetLeft, y: lens.offsetTop, w: lens.offsetWidth, h: lens.offsetHeight };
+  });
+}
+function placeLenses() {
+  document.querySelectorAll(LENS_SEL).forEach((c) => {
+    const lens = c.querySelector(":scope > .nav-lens, :scope > .lens");
+    const act = c.querySelector(":scope > .on");
+    if (!lens) return;
+    if (!act || !act.offsetWidth) { lens.style.opacity = "0"; return; }
+    const t = { x: act.offsetLeft, y: act.offsetTop, w: act.offsetWidth, h: act.offsetHeight };
+    const p = lensPrev[lensKey(c)];
+    const set = (g) => { lens.style.width = g.w + "px"; lens.style.height = g.h + "px"; lens.style.transform = `translate(${g.x}px, ${g.y}px)`; };
+    lens.style.transition = "none";
+    if (p) set(p); else set(t);
+    lens.style.opacity = "1";
+    void lens.offsetWidth;
+    lens.style.transition = "";
+    set(t);
+    lens.dataset.placed = "1";
+    lensPrev[lensKey(c)] = t;
+  });
+  document.querySelectorAll(".seg").forEach((s, i) => {
+    const th = s.querySelector(".thumb");
+    if (!th) return;
+    const cur = Number(s.style.getPropertyValue("--i") || 0);
+    const k = "seg" + i + "-" + S.route.page + "-" + (S.route.arg || "");
+    const prev = lensPrev[k];
+    if (prev !== undefined && prev !== cur) {
+      th.style.transition = "none";
+      th.style.transform = `translateX(${prev * 100}%)`;
+      void th.offsetWidth;
+      th.style.transition = "";
+      th.style.transform = "";
+    }
+    lensPrev[k] = cur;
+  });
+}
+window.addEventListener("resize", () => placeLenses());
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => placeLenses());
+
 function render() {
+  captureLenses();
   renderNav();
   const { page, arg } = S.route;
   if (page === "club" && TEAMS[arg]) renderClub(arg);
@@ -118,6 +167,7 @@ function render() {
   else if (page === "feed") renderFeed();
   else if (page === "you") renderYou();
   else renderMarkets();
+  placeLenses();
 }
 
 function clubCard(code) {
@@ -166,7 +216,7 @@ function renderMarkets() {
       <div class="row-actions"><button class="btn long" data-trade="${hero}:long">Long $${hero}</button><button class="btn short" data-trade="${hero}:short">Short $${hero}</button></div>
     </div>
   </section>
-  <div class="section-title"><h2>Markets</h2><div class="filters">${leagues.map((l) => `<button class="fchip ${S.league === l ? "on" : ""}" data-league="${esc(l)}">${esc(l)}</button>`).join("")}</div></div>
+  <div class="section-title"><h2>Markets</h2><div class="filters lensbar"><span class="lens" aria-hidden="true"></span>${leagues.map((l) => `<button class="fchip ${S.league === l ? "on" : ""}" data-league="${esc(l)}">${esc(l)}</button>`).join("")}</div></div>
   <p class="muted" style="margin:4px">Prices are read live from the Ultron contract on Stellar testnet.${S.chainErr ? " <b class=down>Chain read failed: " + esc(S.chainErr) + "</b>" : ""}</p>
   <section class="clubgrid">${list.map(clubCard).join("")}</section>`;
 }
@@ -240,9 +290,9 @@ function renderClub(code) {
         <div style="margin-left:auto">${isPaused(code) ? '<span class="tag L">TRADING PAUSED</span>' : '<span class="chip glass-inner"><span class="dot"></span>On-chain</span>'}</div></div>
       <div style="display:flex;align-items:flex-end;gap:14px;margin-top:14px"><div class="pricebig" id="bigprice">${fmt(livePrice(code))}</div><div id="chg" style="padding-bottom:6px">${pctHTML(changePct(code, S.range))}</div></div>
       <div class="chartwrap"><canvas class="chart" id="chart"></canvas></div>
-      <div class="ranges" style="margin-top:8px">${[["d", "1D"], ["w", "1W"], ["m", "1M"], ["a", "3M"]].map(([k, l]) => `<button class="fchip ${S.range === k ? "on" : ""}" data-range="${k}">${l}</button>`).join("")}
+      <div class="ranges lensbar" style="margin-top:8px"><span class="lens" aria-hidden="true"></span>${[["d", "1D"], ["w", "1W"], ["m", "1M"], ["a", "3M"]].map(([k, l]) => `<button class="fchip ${S.range === k ? "on" : ""}" data-range="${k}">${l}</button>`).join("")}
         <span style="flex:1"></span>${rp ? `<button class="btn sm" id="replay">${S.replay ? "Stop replay" : "Replay last game"}</button>` : ""}</div>
-      ${rp ? `<div class="livebar glass-inner" id="livebar"><span class="muted">Last game</span><b>${rp.home ? esc(t.name) : esc(rp.opp)} ${esc(rp.score)} ${rp.home ? esc(rp.opp) : esc(t.name)}</b><span class="mono" id="replaymin"></span></div>` : ""}
+      ${rp ? `<div class="livebar glass" id="livebar"><span class="muted">Last game</span><b>${rp.home ? esc(t.name) : esc(rp.opp)} ${esc(rp.score)} ${rp.home ? esc(rp.opp) : esc(t.name)}</b><span class="mono" id="replaymin"></span></div>` : ""}
       <div class="section-title" style="margin-top:18px"><h2 style="font-size:17px">Your positions on $${code}</h2></div>
       ${positionsTable(S.positions.filter((p) => ID2CODE[p.club_id] === code))}
     </div>
@@ -352,30 +402,31 @@ function drawChart(code, override) {
   const padL = 8, padR = 64, padT = 14, padB = 16;
   const X = (i) => padL + (i / (vals.length - 1)) * (w - padL - padR);
   const Y = (v) => padT + (1 - (v - mn) / r) * (h - padT - padB);
+  const dk = true;
   ctx.clearRect(0, 0, w, h);
-  ctx.strokeStyle = "rgba(17,19,21,.07)"; ctx.lineWidth = 1;
-  ctx.font = "11px 'Space Mono', monospace"; ctx.fillStyle = "#68707A";
+  ctx.strokeStyle = dk ? "rgba(255,255,255,.09)" : "rgba(17,19,21,.07)"; ctx.lineWidth = 1;
+  ctx.font = "11px 'Space Mono', monospace"; ctx.fillStyle = dk ? "#98A0AB" : "#68707A";
   for (let k = 0; k <= 3; k++) {
     const v = mn + (r * k) / 3, y = Y(v);
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR + 6, y); ctx.stroke();
     ctx.fillText(fmt(v, 1), w - padR + 10, y + 4);
   }
   const up = vals[vals.length - 1] >= vals[0];
-  const col = up ? "#0D7A43" : "#C81E3A";
+  const col = up ? (dk ? "#16A34A" : "#0D7A43") : (dk ? "#E11D48" : "#C81E3A");
   const grad = ctx.createLinearGradient(0, padT, 0, h - padB);
-  grad.addColorStop(0, up ? "rgba(13,122,67,.16)" : "rgba(200,30,58,.14)");
-  grad.addColorStop(1, "rgba(255,255,255,0)");
+  grad.addColorStop(0, up ? (dk ? "rgba(22,163,74,.26)" : "rgba(13,122,67,.16)") : (dk ? "rgba(225,29,72,.24)" : "rgba(200,30,58,.14)"));
+  grad.addColorStop(1, dk ? "rgba(22,24,28,0)" : "rgba(255,255,255,0)");
   ctx.beginPath(); vals.forEach((v, i) => (i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v))));
   ctx.lineTo(X(vals.length - 1), h - padB); ctx.lineTo(X(0), h - padB); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
   ctx.beginPath(); vals.forEach((v, i) => (i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v))));
   ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
   const lx = X(vals.length - 1), ly = Y(vals[vals.length - 1]);
   ctx.fillStyle = col; ctx.beginPath(); ctx.arc(lx, ly, 4, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = dk ? "#16181C" : "#fff"; ctx.lineWidth = 2; ctx.stroke();
   for (const p of S.positions.filter((p) => p.open && ID2CODE[p.club_id] === code)) {
     const e = Number(p.entry_price) / 1e7;
     if (e < mn || e > mx) continue;
-    ctx.setLineDash([4, 4]); ctx.strokeStyle = isShort(p) ? "#C81E3A" : "#0D7A43"; ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = isShort(p) ? (dk ? "#E11D48" : "#C81E3A") : (dk ? "#16A34A" : "#0D7A43"); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(padL, Y(e)); ctx.lineTo(w - padR, Y(e)); ctx.stroke(); ctx.setLineDash([]);
   }
 }

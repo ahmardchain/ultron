@@ -1,4 +1,3 @@
-import { syncLanding } from "./landing-mount.jsx";
 import MD from "./market-data.json";
 import * as C from "./chain.js";
 import { chartBlockHTML, drawMatchChart } from "./chart.js";
@@ -186,7 +185,6 @@ window.addEventListener("resize", () => placeLenses());
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => placeLenses());
 
 function render() {
-  if (syncLanding(S.route.page === "landing")) return;
   captureLenses();
   renderNav();
   const { page, arg } = S.route;

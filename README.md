@@ -14,12 +14,12 @@ Ultron is a continuous Long/Short market on 8 football clubs (`$ARS`, `$LIV`, `$
 
 ### 60-second judge path (no wallet, no extension)
 
-1. Open https://ultron-stellar.vercel.app. Club prices, the `$MCI` **PAUSED** badge and the Blend chip are read live from the testnet contract.
+1. Open https://ultron-stellar.vercel.app. This is the standalone Ultron landing page. Click **Launch app →** (or open https://ultron-stellar.vercel.app/#/markets). Club prices, the `$MCI` **PAUSED** badge and the Blend chip are read live from the testnet contract. Past results, dates and next kickoffs on the chart, the **LIVE AND NEXT.** strip and the Feed are read live from ESPN through `/api/fixtures`.
 2. Click **Try demo wallet**. The app creates a key in your browser and funds it with Friendbot XLM (about 5 seconds).
 3. Open `$ARS`, choose **Long** or **Short**, set an amount and leverage, and place the order. The transaction is signed by your demo wallet and sent to testnet; the toast links to the explorer.
 4. Open **Portfolio** to see the position read back from the contract, and the club's `W...` address. Close it to get margin + Blend yield + PnL back.
 5. Open **You** for the Blend pool, the bTokens the market holds, and the limits.
-6. Run `./scripts/verify` to re-check the deployment, the 8 club `W...` addresses, Blend supply/withdraw and every guard rejection against Stellar testnet RPC.
+6. Run `./scripts/verify` to re-check the deployment, the 8 club `W...` addresses, Blend supply/withdraw and every guard rejection against Stellar testnet RPC. Run `node scripts/oracle-sync.mjs` to see the real finished scores ESPN reports for the 8 clubs and the oracle calls that would settle them.
 
 ## Why this only works on Stellar 2026: two mixtape tracks connected
 
@@ -93,6 +93,12 @@ Last run: **25 passed, 0 failed** ([`evidence/verify-output.txt`](evidence/verif
 
 Unit tests: `cd contracts && cargo test` runs 13 tests covering 8-club init, `W...` routing for ids 1..8, rejection of foreign, id-less and id-9 muxed addresses, Blend supply/withdraw and yield, `PriceMoved`, `ClubIsFull`, `TradingPaused`, `MaxClubsReached`, dual-oracle settlement and PnL, conflict pause, stale/future/unknown oracle, and the profit cap.
 
+## Live football feed and oracle sync
+
+- `GET https://ultron-stellar.vercel.app/api/fixtures` returns live JSON for `$ARS`, `$LIV`, `$MCI`, `$CHE`, `$RMA`, `$BAR`, `$BAY` and `$PSG` (`results`, `live`, `upcoming`, `next`), with `Cache-Control: s-maxage=60, stale-while-revalidate=120`.
+- `node scripts/oracle-sync.mjs [--days 7] [--club ARS]` is a dry run: it lists real finished matches from ESPN, the two `submit_match_result` calls (oracle A and oracle B, match id = ESPN event id, score from the club's side) and whether each match is already settled on-chain. It submits nothing.
+- `node scripts/oracle-sync.mjs --submit` sends those reports as both oracles. It needs `ORACLE_A_SECRET` and `ORACLE_B_SECRET` (or `ORACLE_A_KEY_FILE` / `ORACLE_B_KEY_FILE`) and skips matches that are already settled. Needs `cd web && npm ci` first for `@stellar/stellar-sdk`.
+
 ## Run locally
 
 ```bash
@@ -109,8 +115,9 @@ stellar contract build        # needs the wasm32v1-none target
 - **Testnet only.** Nothing here touches mainnet or real money.
 - **Collateral is testnet XLM, not USDC.** XLM is an enabled reserve in the Blend testnet pool, and any judge can fund a wallet from Friendbot. Blend testnet USDC has no Friendbot path.
 - **Blend version.** The testnet pool runs the Blend v2 pool wasm, the same code as mainnet v2/v2.1 pools. There is no separately labelled v2.1 pool on testnet.
-- **Oracles are demo accounts.** Two oracle keys we control submitted the match scores. No live football data feed is connected yet, so scores were entered by hand.
-- **Simulated UI data.** The price chart history and sparklines, the "Replay last game" minute-by-minute match replay, upcoming fixtures and win odds, and the Feed's match posts come from the prototype's static data (`web/src/market-data.json`). Current club prices, paused states, open interest, positions, balances and Blend bTokens are read live from the contract.
+- **Oracles are demo accounts.** Two oracle keys we control submitted the demo match scores in the proof above by hand. `scripts/oracle-sync.mjs` now pulls the real finished scores for the 8 clubs from ESPN and can submit them as both oracles (see below).
+- **Real match data, live.** On every visit the app calls `GET /api/fixtures`, a Vercel function that reads ESPN's public soccer API for all 8 clubs across league, Champions League and domestic cups (cached 60 s at the edge). It returns each club's last 10 finished competitive matches (date, kickoff, opponent, score, W/D/L, competition), any match in progress, and the next scheduled fixtures with kickoff times. The chart's match bands and opponent rail, the next-game label and date, the **LIVE AND NEXT.** strip, club cards, club pages and the Feed use that data. Kickoffs are shown in the visitor's own timezone with a live countdown. `web/src/market-data.json` and `web/src/inplay.json` hold a verified ESPN snapshot (Dec 24, 2026) that is only used until `/api/fixtures` answers or if it fails.
+- **Modeled prices.** The price curves between and inside matches (minute-by-minute ticks), sparklines, the per-match price-move percentages, and the Win/Draw/Lose forecast split for the next game are modeled for the prototype. The chart is anchored to each club's live on-chain price. Current club prices, paused states, open interest, positions, balances and Blend bTokens are read live from the contract.
 - **Guard buttons in the app** simulate the call against the live contract and show the contract's error. They do not submit a failing transaction. The failed transactions in the table above were submitted on-chain.
 - **Profit cap.** A winning position is paid from net losses held by the market, so profit can be capped if the market lacks funds.
 - **`MaxClubsReached` (#6)** is covered by a unit test only. Triggering it live needs one trader with open positions in 8 clubs.
@@ -122,7 +129,10 @@ stellar contract build        # needs the wasm32v1-none target
 ```
 contracts/            Soroban workspace (contracts/ultron-market: lib.rs, test.rs, snapshots)
 web/                  Vite app (vanilla JS + @stellar/stellar-sdk), deployed to Vercel
+web/api/fixtures.js   Live ESPN fixture/result feed (/api/fixtures)
+web/lib/espn-fixtures.mjs  Shared ESPN normaliser for the API and oracle-sync
 scripts/verify        Re-runnable on-chain verifier
+scripts/oracle-sync.mjs  Real ESPN results -> dual-oracle submit_match_result calls (dry run by default)
 scripts/tx_events.py  Event/error decoder used by verify
 evidence/             testnet-proof.json, verify-output.txt, screenshot
 ```

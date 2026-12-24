@@ -7,7 +7,9 @@ const RES = { W: "#16A34A", D: "#F59E0B", L: "#E11D48" };
 const TINT = { W: "rgba(22,163,74,.10)", D: "rgba(245,158,11,.09)", L: "rgba(225,29,72,.10)" };
 const fmt = (n, d = 2) => Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const dmy = (ms) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const dmy = (ms) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const asset = (src) => (/^(https?:)?\//.test(src) ? src : "/" + src);
+export function resetTimelineCache() { for (const k of Object.keys(TLC)) delete TLC[k]; }
 const STEP = 120000;
 
 export const RANGE_LABEL = { w: "1W", m: "1M", a: "3M" };
@@ -246,11 +248,11 @@ export function drawMatchChart(id, code, st, live) {
         if (lastX - x < cs + 10) return;
         lastX = x;
         const r = w.r;
-        const inner = r.oc ? '<img src="/' + esc(r.oc) + '" alt="" onerror="this.replaceWith(document.createTextNode(\'' + esc(r.oi || "") + '\'))"/>' : esc(r.oi || "");
+        const inner = r.oc ? '<img src="' + esc(asset(r.oc)) + '" alt="" onerror="this.replaceWith(document.createTextNode(\'' + esc(r.oi || "") + '\'))"/>' : esc(r.oi || "");
         html += '<button class="game" style="left:' + x.toFixed(1) + 'px" data-zoomgame="' + w.i + '" data-chart="' + id + '" title="' + esc(r.opp + " " + r.score) + ' · click to zoom"><span class="cr" style="width:' + cs + "px;height:" + cs + "px;box-shadow:0 0 0 2px " + RES[r.res] + '">' + inner + '</span>' + (names ? '<span class="nm">' + esc(r.opp.length > 12 ? r.opp.slice(0, 11) + "…" : r.opp) + "</span>" : "") + "</button>";
       });
       const nxc = (lx + RE) / 2;
-      if (!ph || RE - lx > 60) html += '<span class="game next" style="left:' + Math.min(plotW - cs / 2, nxc).toFixed(1) + 'px"><span class="cr" style="width:' + cs + "px;height:" + cs + 'px;box-shadow:0 0 0 2px #4A515C">' + (nx.oppCrest ? '<img src="/' + esc(nx.oppCrest) + '" alt=""/>' : "") + '</span>' + (names ? '<span class="nm">next</span>' : "") + "</span>";
+      if (!ph || RE - lx > 60) html += '<span class="game next" style="left:' + Math.min(plotW - cs / 2, nxc).toFixed(1) + 'px"><span class="cr" style="width:' + cs + "px;height:" + cs + 'px;box-shadow:0 0 0 2px #4A515C">' + (nx.oppCrest ? '<img src="' + esc(asset(nx.oppCrest)) + '" alt="" onerror="this.replaceWith(document.createTextNode(\'' + esc(nx.oi || "") + '\'))"/>' : "") + '</span>' + (names ? '<span class="nm">next</span>' : "") + "</span>";
       rail.innerHTML = html;
     }
   }
@@ -275,7 +277,7 @@ document.addEventListener("mousemove", (ev) => {
   else {
     const w = (el._geo.wins || []).find((q) => p[0] >= q.ko && p[0] <= q.end + 180000);
     if (w) { tip.dataset.m = w.r.opp; }
-    label = (w ? "vs " + w.r.opp + " " + String(w.r.score).replace("–", "-") + " · " : "") + new Date(p[0]).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+    label = (w ? "vs " + w.r.opp + " " + String(w.r.score).replace("–", "-") + " · " : "") + new Date(p[0]).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   }
   tip.hidden = false;
   tip.innerHTML = '<span class="muted">' + esc(label) + '</span> <b class="mono">' + fmt(p[1]) + "</b>";

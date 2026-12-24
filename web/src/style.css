@@ -566,3 +566,9 @@ main{max-width:1320px}
   .lsteps{grid-template-columns:1fr}
   .lp-links{display:none}
 }
+
+/* live fixture kickoff + countdown */
+.fxwhen{white-space:nowrap}
+.fxcd{font-size:11px;color:#98A0AB;white-space:nowrap}
+.kocd{white-space:nowrap}
+.oinit{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#1E2228;border:1px solid #2C3138;font:700 9px "Space Mono",monospace;color:#C9CED6;flex:0 0 auto}

@@ -1,6 +1,7 @@
 import MD from "./market-data.json";
 import * as C from "./chain.js";
-import { chartBlockHTML, drawMatchChart } from "./chart.js";
+import { chartBlockHTML, drawMatchChart, resetTimelineCache } from "./chart.js";
+import { refreshFixtures, LIVE } from "./fixtures-live.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -99,7 +100,23 @@ function spark(vals, w = 160, h = 44) {
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline fill="none" stroke="${col}" stroke-width="1.8" points="${pts.map((p) => p.map((x) => x.toFixed(1)).join(",")).join(" ")}"/></svg>`;
 }
 const pctHTML = (p) => `<span class="${p >= 0 ? "up" : "down"}">${p >= 0 ? "+" : ""}${fmt(p)}%</span>`;
-const crest = (src, cls = "") => src ? `<img class="crest ${cls}" src="/${esc(src)}" alt="" onerror="this.style.visibility='hidden'"/>` : "";
+const asset = (src) => (/^(https?:)?\//.test(src) ? src : "/" + src);
+const crest = (src, cls = "") => src ? `<img class="crest ${cls}" src="${esc(asset(src))}" alt="" onerror="this.style.visibility='hidden'"/>` : "";
+// Kickoff times are shown in the visitor's own timezone, with the zone name (e.g. "Sun 27 Dec · 20:00 WAT").
+const tzName = (ms) => { try { const z = new Intl.DateTimeFormat("en-GB", { timeZoneName: "short" }).formatToParts(new Date(ms)).find((p) => p.type === "timeZoneName")?.value || ""; let zone = ""; try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {} return zone === "Africa/Lagos" && /^GMT\+1$/.test(z) ? "WAT" : z; } catch { return ""; } };
+const koDay = (ms) => { const d = new Date(ms); return `${d.toLocaleDateString("en-GB", { weekday: "short" })} ${d.getDate()} ${d.toLocaleDateString("en-GB", { month: "short" })}`; };
+const koTime = (ms) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+const koWhen = (nx) => !nx || !nx.ko ? "" : nx.timeValid === false ? `${koDay(nx.ko)} · time TBD` : `${koDay(nx.ko)} · ${koTime(nx.ko)} ${tzName(nx.ko)}`.trim();
+function koCountdown(nx) {
+  if (!nx || !nx.ko) return "";
+  if (nx.live) return `LIVE${nx.clock ? " " + nx.clock : ""}${nx.liveScore ? " · " + String(nx.liveScore).replace("\u2013", "-") : ""}`;
+  let s = Math.round((nx.ko - Date.now()) / 1000);
+  if (s <= 0) return s > -3 * 3600 ? "Kicking off" : "";
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  return "in " + (d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`);
+}
+const koHTML = (nx) => nx && nx.ko ? `${esc(koWhen(nx))}<span class="kocd" data-ko-cd="${esc(nx.espnId || "")}">${koCountdown(nx) ? " · " + esc(koCountdown(nx)) : ""}</span>` : "";
+const matchDay = (r) => new Date(r.ko || r.t).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
 
 function renderNav() {
@@ -207,7 +224,7 @@ function clubCard(code) {
     <div class="clubprice">${fmt(livePrice(code))}</div>
     <div style="font-size:13px">${pctHTML(ch)} <span class="muted">this week</span></div>
     ${spark(seriesOf(code, "w"))}
-    <div class="muted" style="font-size:12.5px">v ${esc(nx.opp || "—")}${nx.pw ? " · " + Math.round(nx.pw * 100) + "% to win" : ""}</div>
+    <div class="muted" style="font-size:12.5px">${nx.home === false ? "at" : "v"} ${esc(nx.opp || "—")}${nx.ko ? " · " + esc(koWhen(nx)) : ""}</div>
     <div class="row-actions"><button class="btn sm long" data-trade="${code}:long">Long</button><button class="btn sm short" data-trade="${code}:short">Short</button></div>
   </div>`;
 }
@@ -272,11 +289,11 @@ function actionStrip(code) {
 function fixtureChip(code) {
   const t = TEAMS[code], nx = t.next || {};
   const paused = isPaused(code);
-  const when = nx.ko ? new Date(nx.ko).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) : "";
+  const when = koWhen(nx);
   const ch = changePct(code, "m");
   return `<button class="fxcard" data-go="#/club/${code}">
-    <span class="fxl">${crest(t.crest, "sm")}<span><b>$${code}</b><small class="muted">v ${esc(nx.opp || "—")}</small></span></span>
-    <span class="fxr">${paused ? '<span class="tag D">PAUSED</span>' : `<span class="fxwhen">${esc(when)}</span>`}<span class="mono fxpx">${fmt(livePrice(code))}</span><span class="mono ${ch >= 0 ? "up" : "down"}" style="font-size:12px">${ch >= 0 ? "+" : ""}${fmt(ch)}%</span></span>
+    <span class="fxl">${crest(t.crest, "sm")}<span><b>$${code}</b><small class="muted">${nx.home === false ? "at" : "v"} ${esc(nx.opp || "—")}</small></span></span>
+    <span class="fxr">${paused ? '<span class="tag D">PAUSED</span>' : ""}<span class="fxwhen">${esc(when)}</span>${koCountdown(nx) ? `<span class="fxcd">${esc(koCountdown(nx))}</span>` : ""}<span class="mono fxpx">${fmt(livePrice(code))}</span><span class="mono ${ch >= 0 ? "up" : "down"}" style="font-size:12px">${ch >= 0 ? "+" : ""}${fmt(ch)}%</span></span>
   </button>`;
 }
 
@@ -312,7 +329,7 @@ function renderLanding() {
       </div>
       ${spark(seriesOf(hero, "m"), 460, 128)}
       <div class="lp-fork-row">
-        <span class="muted" style="font-size:12px">Next: v ${esc(nx.opp || "Crystal Palace")}</span>
+        <span class="muted" style="font-size:12px">Next: ${nx.home === false ? "at" : "v"} ${esc(nx.opp || "—")}${nx.ko ? " · " + esc(koWhen(nx)) : ""}</span>
         <div class="lp-outcomes">
           <span class="mono up">WIN ${fmt(wPx)}</span>
           <span class="mono" style="color:#F59E0B">DRAW ${fmt(dPx)}</span>
@@ -387,10 +404,10 @@ function renderMarkets() {
     ${chartBlockHTML("hero-chart", 400)}
     ${actionStrip(hero)}
   </section>
-  <div class="section-title livenext"><h2 class="disp">LIVE AND NEXT.</h2><span class="muted" style="font-size:13px">Change over the past month</span></div>
+  <div class="section-title livenext"><h2 class="disp">LIVE AND NEXT.</h2><span class="muted" style="font-size:13px">${LIVE.ok ? "Live fixtures from ESPN" : "ESPN fixture snapshot"} · kickoffs in your time (${esc(tzName(Date.now()))})</span></div>
   <div class="fxstrip">${fx.map(fixtureChip).join("")}</div>
   <div class="section-title"><h2>Markets</h2><div class="filters lensbar"><span class="lens" aria-hidden="true"></span>${leagues.map((l) => `<button class="fchip ${S.league === l ? "on" : ""}" data-league="${esc(l)}">${esc(l)}</button>`).join("")}</div></div>
-  <p class="muted" style="margin:4px">Prices are read live from the Ultron contract <a class="mono" target="_blank" rel="noopener" href="${C.EXPLORER_CONTRACT(C.CONTRACT)}">${short(C.CONTRACT, 5)}</a> on Stellar testnet. Chart history is the prototype's match record, anchored to the live price.${S.chainErr ? " <b class=down>Chain read failed: " + esc(S.chainErr) + "</b>" : ""}</p>
+  <p class="muted" style="margin:4px">Prices are read live from the Ultron contract <a class="mono" target="_blank" rel="noopener" href="${C.EXPLORER_CONTRACT(C.CONTRACT)}">${short(C.CONTRACT, 5)}</a> on Stellar testnet. Match results, dates and next kickoffs are ${LIVE.ok ? "live from ESPN" : "from the saved ESPN snapshot"}; the minute-by-minute price curves are modeled and anchored to the live price.${S.chainErr ? " <b class=down>Chain read failed: " + esc(S.chainErr) + "</b>" : ""}</p>
   <section class="clubgrid">${list.map(clubCard).join("")}</section>`;
   drawMatchChart("hero-chart", hero, chartState(hero, S.hz, S.hrange), livePrice(hero));
 }
@@ -449,8 +466,8 @@ function renderClub(code) {
       <div class="clubinfo">
         <div class="panel glass">
           <div class="kicker">Next game</div>
-          <div class="clubhead" style="margin-top:8px">${crest(nx.oppCrest, "sm")}<b>v ${esc(nx.opp || "—")}</b></div>
-          <div class="muted" style="font-size:12.5px;margin-top:4px">${nx.ko ? new Date(nx.ko).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) : ""}</div>
+          <div class="clubhead" style="margin-top:8px">${nx.oppCrest ? crest(nx.oppCrest, "sm") : `<span class="crest sm oinit">${esc(nx.oi || "")}</span>`}<b>${nx.home === false ? "at" : "v"} ${esc(nx.opp || "—")}</b></div>
+          <div class="muted" style="font-size:12.5px;margin-top:4px">${nx.comp ? esc(nx.comp) + " · " : ""}${koHTML(nx)}</div>
           <div class="prob">
             <div style="background:var(--long-tint)"><span class="muted">Win</span><b class="up">${Math.round((nx.pw || 0) * 100)}%</b><span class="mono" style="font-size:11px">${nx.win > 0 ? "+" : ""}${fmt(nx.win || 0)}%</span></div>
             <div style="background:rgba(255,255,255,.06)"><span class="muted">Draw</span><b style="color:#F59E0B">${Math.round((nx.pd || 0) * 100)}%</b><span class="mono" style="font-size:11px">${nx.draw > 0 ? "+" : ""}${fmt(nx.draw || 0)}%</span></div>
@@ -459,7 +476,7 @@ function renderClub(code) {
         </div>
         <div class="panel glass">
           <div class="kicker">Previous games</div>
-          <div class="list" style="margin-top:8px">${(t.results || []).slice(0, 6).map((r) => `<div class="li glass-inner"><span class="tag ${r.res}">${r.res}</span>${crest(r.oc, "sm")}<div class="grow"><div style="font-size:13.5px">${esc(r.opp)}</div><div class="muted mono" style="font-size:11px">${esc(r.score)}</div></div><span class="mono ${r.pct >= 0 ? "up" : "down"}" style="font-size:12px">${r.pct > 0 ? "+" : ""}${fmt(r.pct)}%</span></div>`).join("")}</div>
+          <div class="list" style="margin-top:8px">${(t.results || []).slice(0, 6).map((r) => `<div class="li glass-inner"><span class="tag ${r.res}">${r.res}</span>${r.oc ? crest(r.oc, "sm") : `<span class="crest sm oinit">${esc(r.oi || "")}</span>`}<div class="grow"><div style="font-size:13.5px">${esc(r.opp)}</div><div class="muted mono" style="font-size:11px">${esc(r.score)}${r.pens ? " pens" : ""} · ${esc(matchDay(r))}</div></div><span class="mono ${r.pct >= 0 ? "up" : "down"}" style="font-size:12px">${r.pct > 0 ? "+" : ""}${fmt(r.pct)}%</span></div>`).join("")}</div>
         </div>
       </div>
       <div class="panel glass" style="margin-top:16px">
@@ -532,11 +549,11 @@ function renderFeed() {
   items.sort((a, b) => b.t - a.t);
   app.innerHTML = `<div class="section-title" style="margin-top:0"><h2>Feed</h2><span class="muted" style="font-size:13px">Results and how they moved each club</span></div>
   <div class="feed"><div>${items.slice(0, 18).map((r) => { const t = TEAMS[r.code]; return `<article class="post glass">
-    <div class="who">${crest(t.crest, "sm")}<b>$${r.code}</b><span class="muted" style="font-size:12.5px">${new Date(r.t).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span><span class="tag ${r.res}" style="margin-left:auto">${r.res === "W" ? "WIN" : r.res === "L" ? "LOSS" : "DRAW"}</span></div>
-    <p style="margin:10px 0 4px;font-size:16px">${esc(t.name)} ${esc(r.score)} ${esc(r.opp)}</p>
+    <div class="who">${crest(t.crest, "sm")}<b>$${r.code}</b><span class="muted" style="font-size:12.5px">${esc(matchDay(r))}</span><span class="tag ${r.res}" style="margin-left:auto">${r.res === "W" ? "WIN" : r.res === "L" ? "LOSS" : "DRAW"}</span></div>
+    <p style="margin:10px 0 4px;font-size:16px">${esc(t.name)} ${esc(r.score)} ${esc(r.opp)}${r.pens ? " (pens)" : ""}</p>${r.comp ? `<div class="muted" style="font-size:12px">${esc(r.comp)} · ${r.home === false ? "away" : "home"}</div>` : ""}
     <div class="mono ${r.pct >= 0 ? "up" : "down"}">${r.pct > 0 ? "+" : ""}${fmt(r.pct)}% price move</div></article>`; }).join("")}</div>
   <aside class="panel glass" style="align-self:start"><div class="kicker">On-chain club status</div><div class="list" style="margin-top:8px">${CODES.map((c) => `<div class="li glass-inner"><b>$${c}</b><span class="mono" style="margin-left:auto">${fmt(livePrice(c))}</span>${S.clubs[c]?.paused ? '<span class="tag L">PAUSED</span>' : ""}<span class="muted" style="font-size:11px">${S.clubs[c]?.matches_settled ?? 0} settled</span></div>`).join("")}</div>
-  <p class="notice">Feed posts are the prototype's match history. Prices and paused states are live from the contract.</p></aside></div>`;
+  <p class="notice">${LIVE.ok ? "Results, dates and opponents come live from ESPN's public football API (via /api/fixtures)." : "Results are the saved ESPN snapshot of real 2026-27 matches (live feed unavailable right now)."} Price moves are the prototype's modeled reactions. Prices and paused states are live from the contract.</p></aside></div>`;
 }
 
 function renderYou() {
@@ -775,7 +792,9 @@ function updateTicketNumbers() {
 (async function boot() {
   loadWallet();
   render();
-  await Promise.all([refreshChain(), refreshWallet()]);
+  await Promise.all([refreshChain(), refreshWallet(), refreshFixtures().then((ok) => { if (ok) resetTimelineCache(); })]);
   render();
+  setInterval(() => { refreshFixtures().then((ok) => { if (ok && !S.replay) { resetTimelineCache(); const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement; if (!keep) render(); } }); }, 60000);
+  setInterval(() => { document.querySelectorAll(".fxcd").forEach((el) => { const card = el.closest("[data-go]"); const c = card && (card.dataset.go || "").split("/")[2]; if (c && TEAMS[c]) el.textContent = koCountdown(TEAMS[c].next); }); }, 1000);
   setInterval(async () => { if (S.busy) return; await refreshChain(); if (!S.replay) { const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement; if (!keep) render(); } }, 20000);
 })();

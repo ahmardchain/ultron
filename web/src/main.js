@@ -263,10 +263,36 @@ function fixtureChip(code) {
 
 function renderMarkets() {
   const hero = TEAMS[S.hero] ? S.hero : "ARS";
+  const ht = TEAMS[hero];
   const leagues = ["All", ...new Set(MD.teams.map((x) => x.league))];
   const list = CODES.filter((c) => S.league === "All" || TEAMS[c].league === S.league);
   const fx = [...CODES].sort((a, b) => (TEAMS[a].next?.ko || 0) - (TEAMS[b].next?.ko || 0));
   app.innerHTML = `
+  <section class="hero" style="margin-bottom:28px">
+    <div class="panel glass">
+      <div class="kicker">Stellar testnet · Protocol 30</div>
+      <h1>Every football club has a price.<br/>Go long or short.</h1>
+      <p class="muted" style="max-width:520px;line-height:1.5">Results move it. Think a club will do well, go long. Think it won't, go short. Your margin sits in Blend and earns yield between matchdays.</p>
+      <div class="badges">
+        <span class="chip glass-inner"><span class="dot"></span>Live contract ${short(C.CONTRACT, 5)}</span>
+        <span class="chip glass-inner">CAP-84 club addresses (W…)</span>
+        <span class="chip glass-inner">Dual-oracle match guard</span>
+      </div>
+      <div class="stats">
+        <div class="stat glass-inner"><span class="muted" style="font-size:12px">Clubs</span><b>8</b></div>
+        <div class="stat glass-inner"><span class="muted" style="font-size:12px">Max leverage</span><b>30×</b></div>
+        <div class="stat glass-inner"><span class="muted" style="font-size:12px">Collateral</span><b>XLM</b></div>
+      </div>
+    </div>
+    <div class="panel glass" data-go="#/club/${hero}" style="cursor:pointer">
+      <div class="clubhead">${crest(ht.crest)}<div><div class="ticker">$${hero}</div><div class="muted" style="font-size:12px">${esc(ht.name)} · ${esc(ht.league)}</div></div>
+        <div style="margin-left:auto;text-align:right">${pctHTML(changePct(hero, "w"))}<div class="muted" style="font-size:12px">this week</div></div></div>
+      <div class="pricebig" style="margin-top:14px">${fmt(livePrice(hero))}</div>
+      ${spark(seriesOf(hero, "m"), 400, 120)}
+      <div class="muted" style="font-size:12.5px">Next: v ${esc(ht.next?.opp || "")} · ${Math.round((ht.next?.pw || 0) * 100)}% to win</div>
+      <div class="row-actions"><button class="btn long" data-trade="${hero}:long">Long $${hero}</button><button class="btn short" data-trade="${hero}:short">Short $${hero}</button></div>
+    </div>
+  </section>
   <section class="herochart">
     ${heroHead(hero, "hero")}
     ${chartBlockHTML("hero-chart", 400)}

@@ -5,7 +5,7 @@ Ultron: a Long/Short market on 8 football clubs on Stellar testnet (Protocol 30)
 ## Layout
 - `contracts/`: Cargo workspace, member `contracts/ultron-market` (soroban-sdk 30.0.0).
 - `web/`: Vite app. Reads and writes Stellar testnet directly from the browser via `@stellar/stellar-sdk`.
-- `scripts/verify`: read-only on-chain verifier. `scripts/tx_events.py` decodes events and error codes.
+- `scripts/verify`: read-only on-chain verifier. `scripts/tx_events.py` decodes events and error codes. `scripts/oracle-sync.mjs`: fetches finished ESPN scores and prepares/submits dual-oracle reports (dry run by default).
 - `evidence/testnet-proof.json`: contract id, wasm hash, Blend pool, club `W...` addresses, tx hashes. `web/src/testnet-proof.json` is a copy the web build imports.
 
 ## Environment
@@ -31,7 +31,7 @@ stellar contract build
 ```
 
 ## One-command demo
-Open https://ultron-stellar.vercel.app, click **Try demo wallet**, open `$ARS`, place a Long or Short, then close it from **Portfolio**.
+Open https://ultron-stellar.vercel.app, click **Launch app →** (or open `#/markets`), click **Try demo wallet**, open `$ARS`, place a Long or Short, then close it from **Portfolio**.
 
 ## Deployed
 - Contract: `CAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GZMIM` (testnet)

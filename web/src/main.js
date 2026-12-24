@@ -378,7 +378,7 @@ function renderLanding() {
       <div class="panel glass">
         <div class="kicker">03 · Dual-oracle guard</div>
         <h3>Disagreement pauses the club</h3>
-        <p class="muted">Two independent match reporters must agree before settlement. A conflicting score auto-pauses that club on-chain (live on $MCI right now).</p>
+        <p class="muted">The contract requires two separate oracle keys to agree before settlement. A conflicting score auto-pauses that club on-chain (live on $MCI right now); testnet demo keys read ESPN.</p>
       </div>
     </div>
   </section>

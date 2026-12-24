@@ -1,3 +1,4 @@
+import { opponentShield } from "./shields.js";
 // Ultron match-band + forecast-fork chart (SVG), modelled on the TAIL.TRADE prototype layout.
 import MD from "./market-data.json";
 import INPLAY from "./inplay.json";
@@ -248,11 +249,11 @@ export function drawMatchChart(id, code, st, live) {
         if (lastX - x < cs + 10) return;
         lastX = x;
         const r = w.r;
-        const inner = r.oc ? '<img src="' + esc(asset(r.oc)) + '" alt="" onerror="this.replaceWith(document.createTextNode(\'' + esc(r.oi || "") + '\'))"/>' : esc(r.oi || "");
+        const inner = opponentShield(r.opp, r.oi, "xs");
         html += '<button class="game" style="left:' + x.toFixed(1) + 'px" data-zoomgame="' + w.i + '" data-chart="' + id + '" title="' + esc(r.opp + " " + r.score) + ' · click to zoom"><span class="cr" style="width:' + cs + "px;height:" + cs + "px;box-shadow:0 0 0 2px " + RES[r.res] + '">' + inner + '</span>' + (names ? '<span class="nm">' + esc(r.opp.length > 12 ? r.opp.slice(0, 11) + "…" : r.opp) + "</span>" : "") + "</button>";
       });
       const nxc = (lx + RE) / 2;
-      if (!ph || RE - lx > 60) html += '<span class="game next" style="left:' + Math.min(plotW - cs / 2, nxc).toFixed(1) + 'px"><span class="cr" style="width:' + cs + "px;height:" + cs + 'px;box-shadow:0 0 0 2px #4A515C">' + (nx.oppCrest ? '<img src="' + esc(asset(nx.oppCrest)) + '" alt="" onerror="this.replaceWith(document.createTextNode(\'' + esc(nx.oi || "") + '\'))"/>' : "") + '</span>' + (names ? '<span class="nm">next</span>' : "") + "</span>";
+      if (!ph || RE - lx > 60) html += '<span class="game next" style="left:' + Math.min(plotW - cs / 2, nxc).toFixed(1) + 'px"><span class="cr" style="width:' + cs + "px;height:" + cs + 'px;box-shadow:0 0 0 2px #4A515C">' + opponentShield(nx.opp, nx.oi, "xs") + '</span>' + (names ? '<span class="nm">next</span>' : "") + "</span>";
       rail.innerHTML = html;
     }
   }

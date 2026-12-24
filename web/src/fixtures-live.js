@@ -43,7 +43,7 @@ function applyClub(code, L) {
       const shift = m.ko - cur.ko;
       cur.t0 += shift; cur.ko = m.ko; cur.end = m.ko + dur;
       recs.push({
-        t: cur.end, res: m.res, score: m.score, opp: m.opp, oc: m.oppCrest || "", oi: m.oi || "",
+        t: cur.end, res: m.res, score: m.score, opp: m.opp, oc: "", oi: m.oi || "",
         home: m.home, ko: m.ko, comp: m.competition, espnId: m.id, pens: !!m.pens,
         pct: hit ? hit.r.pct : ruleMove(m.res, m.score), pb: hit ? hit.r.pb : null,
       });
@@ -83,11 +83,11 @@ function applyClub(code, L) {
   }
   const nx = L.next;
   if (nx && nx.ko) {
-    t.next = { ...(t.next || {}), opp: nx.opp, oppCrest: nx.oppCrest || "", oi: nx.oi, ko: nx.ko, kickoffIso: nx.kickoffIso,
+    t.next = { ...(t.next || {}), opp: nx.opp, oppCrest: "", oi: nx.oi, ko: nx.ko, kickoffIso: nx.kickoffIso,
       home: nx.home, comp: nx.competition, espnId: nx.id, timeValid: nx.timeValid !== false,
       live: nx.state === "in", clock: nx.clock || "", liveScore: nx.state === "in" ? nx.score : null };
   }
-  if (Array.isArray(L.upcoming)) MD.fixtures[code] = L.upcoming.map((u) => ({ opp: u.opp, oc: u.oppCrest || "", oi: u.oi, ko: u.ko, kickoffIso: u.kickoffIso, home: u.home, comp: u.competition }));
+  if (Array.isArray(L.upcoming)) MD.fixtures[code] = L.upcoming.map((u) => ({ opp: u.opp, oc: "", oi: u.oi, ko: u.ko, kickoffIso: u.kickoffIso, home: u.home, comp: u.competition }));
 }
 
 export async function refreshFixtures() {

@@ -493,3 +493,66 @@ fn writes_extend_storage_ttl_beyond_thirty_days() {
     let inst2 = f.env.as_contract(&f.id, || f.env.storage().instance().get_ttl());
     assert!(after >= 30 * day && inst2 >= 30 * day, "{after} {inst2}");
 }
+
+#[test]
+fn kickoff_lock_blocks_open_and_close_until_settlement() {
+    let f = setup();
+    let t = trader(&f, 1000 * XLM);
+    let ars = w(&f.env, &f.id, 1);
+    let now = f.env.ledger().timestamp();
+    let kickoff = now + 600;
+
+    // Schedule kickoff 10 minutes in the future: trading still succeeds before kickoff.
+    f.c.set_next_kickoff(&1, &kickoff);
+    assert_eq!(f.c.get_club(&1).next_kickoff_ts, kickoff);
+    let pid = f.c.open_position(&t, &ars, &Side::Long, &(100 * XLM), &5, &ARS, &50);
+
+    // Advance ledger to kickoff: both open_position and close_position reject with MatchInProgress.
+    f.env.ledger().with_mut(|l| l.timestamp = kickoff);
+    assert_eq!(
+        f.c.try_open_position(&t, &ars, &Side::Long, &(50 * XLM), &2, &ARS, &50),
+        Err(Ok(Error::MatchInProgress))
+    );
+    assert_eq!(
+        f.c.try_close_position(&t, &pid),
+        Err(Ok(Error::MatchInProgress))
+    );
+
+    // 2-of-2 oracle consensus settles the match -> clears next_kickoff_ts to 0 -> trading unlocks.
+    let settle_ts = kickoff + 7200;
+    f.env.ledger().with_mut(|l| l.timestamp = settle_ts);
+    assert_eq!(f.c.submit_match_result(&f.oracle_a, &901, &1, &2, &1, &settle_ts), OracleOutcome::Pending);
+    // Still locked after only 1 oracle report.
+    assert_eq!(
+        f.c.try_close_position(&t, &pid),
+        Err(Ok(Error::MatchInProgress))
+    );
+    assert_eq!(f.c.submit_match_result(&f.oracle_b, &901, &1, &2, &1, &settle_ts), OracleOutcome::Settled);
+    assert_eq!(f.c.get_club(&1).next_kickoff_ts, 0);
+
+    // Now both close and new open succeed.
+    let res = f.c.close_position(&t, &pid);
+    assert_eq!(res.position_id, pid);
+    let new_price = f.c.get_club(&1).price;
+    let pid2 = f.c.open_position(&t, &ars, &Side::Short, &(50 * XLM), &2, &new_price, &50);
+    assert!(pid2 > pid);
+}
+
+#[test]
+fn kickoff_lock_only_affects_scheduled_club() {
+    let f = setup();
+    let t = trader(&f, 1000 * XLM);
+    let ars = w(&f.env, &f.id, 1);
+    let liv = w(&f.env, &f.id, 2);
+    let now = f.env.ledger().timestamp();
+
+    // Lock $ARS at current timestamp; $LIV remains unlocked.
+    f.c.set_next_kickoff(&1, &now);
+    assert_eq!(
+        f.c.try_open_position(&t, &ars, &Side::Long, &(50 * XLM), &2, &ARS, &50),
+        Err(Ok(Error::MatchInProgress))
+    );
+    let liv_price = f.c.get_club(&2).price;
+    let pid = f.c.open_position(&t, &liv, &Side::Long, &(50 * XLM), &2, &liv_price, &50);
+    assert_eq!(f.c.close_position(&t, &pid).position_id, pid);
+}

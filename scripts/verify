@@ -73,7 +73,7 @@ OPEN=$(jq -r '.transactions[] | select(.step|startswith("1. open_position")) | .
 events "$OPEN" | grep -q "blend_supply $POOL" && ok "open_position tx $OPEN supplied margin to Blend" || bad "no Blend supply in $OPEN"
 events "$OPEN" | grep -q "position_opened club=1" && ok "open_position routed by W address to club 1 (\$ARS)" || bad "club routing"
 
-for s in "5a" "5b"; do
+for s in "4a" "4b"; do
   H=$(jq -r ".transactions[] | select(.step|startswith(\"$s.\")) | .hash" $PROOF)
   events "$H" | grep -q "blend_withdraw $POOL" && ok "close_position $s tx $H withdrew from Blend" || bad "no Blend withdraw in $H"
   events "$H" | grep -q "position_closed" && ok "close_position $s paid out ($(events "$H" | grep position_closed))" || bad "no close event $H"
@@ -84,17 +84,22 @@ check_fail(){ # hash code name
   CODE=$(echo "$R" | python3 scripts/tx_events.py --errors | head -1)
   [ "$ST" = FAILED ] && [ "$CODE" = "$2" ] && ok "$3 rejected on-chain: tx $1 FAILED with Contract #$2" || bad "$3 tx $1 status=$ST code=$CODE"
 }
-check_fail "$(jq -r '.transactions[]|select(.step|startswith("2a."))|.hash' $PROOF)" 3 PriceMoved
-check_fail "$(jq -r '.transactions[]|select(.step|startswith("2b."))|.hash' $PROOF)" 4 ClubIsFull
-check_fail "$(jq -r '.transactions[]|select(.step|startswith("3c."))|.hash' $PROOF)" 14 StaleReport
-check_fail "$(jq -r '.transactions[]|select(.step|startswith("3e."))|.hash' $PROOF)" 5 TradingPaused
+check_fail "$(jq -r '.transactions[]|select(.step|startswith("2b."))|.hash' $PROOF)" 21 MatchInProgress
+check_fail "$(jq -r '.transactions[]|select(.step|startswith("5a."))|.hash' $PROOF)" 3 PriceMoved
+check_fail "$(jq -r '.transactions[]|select(.step|startswith("5b."))|.hash' $PROOF)" 4 ClubIsFull
+check_fail "$(jq -r '.transactions[]|select(.step|startswith("5e."))|.hash' $PROOF)" 14 StaleReport
+check_fail "$(jq -r '.transactions[]|select(.step|startswith("5f."))|.hash' $PROOF)" 5 TradingPaused
 
-CF=$(jq -r '.transactions[]|select(.step|startswith("3b."))|.hash' $PROOF)
+NOW=$(date +%s)
+LOCKED_FUTURE=$(view get_clubs | jq --argjson now "$NOW" '[.[] | select((.next_kickoff_ts|tonumber) > $now)] | length')
+[ "$LOCKED_FUTURE" = 8 ] && ok "all 8 clubs carry strictly-future on-chain next_kickoff_ts locks (> $NOW)" || bad "future next_kickoff_ts count $LOCKED_FUTURE != 8"
+
+CF=$(jq -r '.transactions[]|select(.step|startswith("5d."))|.hash' $PROOF)
 events "$CF" | grep -q "oracle_conflict club=3" && ok "conflicting oracle scores emitted oracle_conflict ($CF)" || bad "no conflict event"
 MCI=$(view get_club --club_id 3)
 echo "$MCI" | jq -e '.paused==true' >/dev/null && ok "\$MCI paused after oracle conflict" || echo "INFO  \$MCI paused=$(echo "$MCI" | jq .paused) (admin may have unpaused)"
 
-SE=$(jq -r '.transactions[]|select(.step|startswith("4b."))|.hash' $PROOF)
+SE=$(jq -r '.transactions[]|select(.step|startswith("3b."))|.hash' $PROOF)
 events "$SE" | grep -q "match_settled club=1" && ok "dual-oracle settlement recorded ($SE): $(events "$SE" | grep match_settled)" || bad "no settlement"
 S=$(view get_settlement --match_id 401879204 --club_id 1)
 echo "$S" | jq -e '.old_price=="3623500000" and .new_price=="3768440000" and .goals_for==3 and .goals_against==2' >/dev/null && ok "real ESPN settlement stored: event 401879204 \$ARS 3-2 Man United, 362.35 -> 376.844 (+4%)" || bad "settlement $S"
@@ -102,8 +107,8 @@ SL=$(view get_settlement --match_id 401879200 --club_id 2)
 echo "$SL" | jq -e '.goals_for==2 and .goals_against==1 and .club_id==2' >/dev/null && ok "real ESPN settlement stored: event 401879200 \$LIV 2-1 Tottenham" || bad "LIV settlement $SL"
 
 # Winner closed first: the long (5a) closed before the short (5b) and still got its full +20 USDC.
-LA=$(jq -r '.transactions[]|select(.step|startswith("5a."))|.hash' $PROOF)
-LB=$(jq -r '.transactions[]|select(.step|startswith("5b."))|.hash' $PROOF)
+LA=$(jq -r '.transactions[]|select(.step|startswith("4a."))|.hash' $PROOF)
+LB=$(jq -r '.transactions[]|select(.step|startswith("4b."))|.hash' $PROOF)
 TA=$(curl -s "https://horizon-testnet.stellar.org/transactions/$LA" | jq -r .created_at)
 TB=$(curl -s "https://horizon-testnet.stellar.org/transactions/$LB" | jq -r .created_at)
 EA=$(events "$LA" | grep position_closed)

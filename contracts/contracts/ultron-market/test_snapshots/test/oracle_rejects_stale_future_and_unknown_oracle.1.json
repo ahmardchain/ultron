@@ -232,6 +232,14 @@
                   },
                   {
                     "key": {
+                      "symbol": "next_kickoff_ts"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "open_interest"
                     },
                     "val": {
@@ -312,6 +320,14 @@
                     },
                     "val": {
                       "i128": "10000000000000"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_kickoff_ts"
+                    },
+                    "val": {
+                      "u64": "0"
                     }
                   },
                   {
@@ -400,6 +416,14 @@
                   },
                   {
                     "key": {
+                      "symbol": "next_kickoff_ts"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "open_interest"
                     },
                     "val": {
@@ -480,6 +504,14 @@
                     },
                     "val": {
                       "i128": "10000000000000"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_kickoff_ts"
+                    },
+                    "val": {
+                      "u64": "0"
                     }
                   },
                   {
@@ -568,6 +600,14 @@
                   },
                   {
                     "key": {
+                      "symbol": "next_kickoff_ts"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "open_interest"
                     },
                     "val": {
@@ -648,6 +688,14 @@
                     },
                     "val": {
                       "i128": "10000000000000"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_kickoff_ts"
+                    },
+                    "val": {
+                      "u64": "0"
                     }
                   },
                   {
@@ -736,6 +784,14 @@
                   },
                   {
                     "key": {
+                      "symbol": "next_kickoff_ts"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "open_interest"
                     },
                     "val": {
@@ -816,6 +872,14 @@
                     },
                     "val": {
                       "i128": "10000000000000"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_kickoff_ts"
+                    },
+                    "val": {
+                      "u64": "0"
                     }
                   },
                   {

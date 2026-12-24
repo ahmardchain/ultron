@@ -160,6 +160,8 @@ pub enum Error {
     SameOracleTwice = 19,
     /// House reserve would go negative.
     InsufficientReserve = 20,
+    /// Match is in progress (ledger timestamp >= club.next_kickoff_ts); trading locked until settlement.
+    MatchInProgress = 21,
 }
 
 #[contracttype]
@@ -174,6 +176,8 @@ pub struct Club {
     pub max_oi: i128,
     pub paused: bool,
     pub matches_settled: u32,
+    /// Unix timestamp (seconds) when the next match kicks off; 0 means no active lock.
+    pub next_kickoff_ts: u64,
 }
 
 #[contracttype]
@@ -330,6 +334,13 @@ pub struct ReserveFunded {
 }
 
 #[contractevent]
+pub struct KickoffScheduled {
+    #[topic]
+    pub club_id: u32,
+    pub next_kickoff_ts: u64,
+}
+
+#[contractevent]
 pub struct ReportAccepted {
     #[topic]
     pub club_id: u32,
@@ -438,6 +449,7 @@ impl UltronMarket {
                     max_oi,
                     paused: false,
                     matches_settled: 0,
+                    next_kickoff_ts: 0,
                 },
             );
         }
@@ -529,6 +541,10 @@ impl UltronMarket {
         // Guard 3: TradingPaused
         if cfg.paused || c.paused {
             return Err(Error::TradingPaused);
+        }
+        // Guard 5: MatchInProgress (kickoff lock until dual-oracle settlement)
+        if c.next_kickoff_ts > 0 && env.ledger().timestamp() >= c.next_kickoff_ts {
+            return Err(Error::MatchInProgress);
         }
         // Guard 1: PriceMoved
         if abs(c.price - expected_price) * BPS > expected_price * (max_slippage_bps as i128) {
@@ -639,6 +655,9 @@ impl UltronMarket {
             return Err(Error::PositionClosed);
         }
         let mut c = club(&env, p.club_id)?;
+        if c.next_kickoff_ts > 0 && env.ledger().timestamp() >= c.next_kickoff_ts {
+            return Err(Error::MatchInProgress);
+        }
         let me = env.current_contract_address();
         let tok = token::Client::new(&env, &cfg.collateral);
         let pool = BlendPoolClient::new(&env, &cfg.blend_pool);
@@ -829,6 +848,7 @@ impl UltronMarket {
                 }
                 c.price = new_price;
                 c.matches_settled += 1;
+                c.next_kickoff_ts = 0;
                 save_club(&env, &c);
                 let s = Settlement {
                     match_id,
@@ -877,7 +897,22 @@ impl UltronMarket {
         Ok(())
     }
 
-    pub fn set_max_oi(env: Env, club_id: u32, max_oi: i128) -> Result<(), Error> {
+    /// Schedules (or clears with 0) the next match kickoff timestamp for a club.
+    /// Once ledger timestamp >= next_kickoff_ts, opens and closes reject with MatchInProgress
+    /// until 2-of-2 oracle consensus settles the match and resets next_kickoff_ts to 0.
+    pub fn set_next_kickoff(env: Env, club_id: u32, kickoff_ts: u64) -> Result<(), Error> {
+        let cfg = config(&env)?;
+        cfg.admin.require_auth();
+        let mut c = club(&env, club_id)?;
+        c.next_kickoff_ts = kickoff_ts;
+        save_club(&env, &c);
+        bump_instance(&env);
+        bump(&env, &DataKey::Club(club_id));
+        KickoffScheduled { club_id, next_kickoff_ts: kickoff_ts }.publish(&env);
+        Ok(())
+    }
+
+        pub fn set_max_oi(env: Env, club_id: u32, max_oi: i128) -> Result<(), Error> {
         let cfg = config(&env)?;
         cfg.admin.require_auth();
         let mut c = club(&env, club_id)?;

@@ -12,7 +12,7 @@ Ultron: a Long/Short market on 8 football clubs on Stellar testnet (Protocol 30)
 ## Environment
 - No environment variables or secrets are needed to run the web app, the tests, or `./scripts/verify`.
 - The web app creates a testnet demo key in the browser and funds it from Friendbot (XLM for fees) and gets 1,000 testnet USDC from Blend's testnet faucet via `/api/faucet`. Never commit secret keys (`S...` seeds).
-- Tools: Node 20+, Rust stable with the `wasm32v1-none` target, Stellar CLI 30.x, `curl`, `jq`, `python3`. Contract builds need Rust 1.91+ (tested on 1.100.1).
+- Tools: Node 22.12+, Rust stable with the `wasm32v1-none` target, Stellar CLI 30.x, `curl`, `jq`, `python3`. Contract builds need Rust 1.91+ (tested on 1.100.1).
 
 ## Commands
 ```bash

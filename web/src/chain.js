@@ -25,7 +25,7 @@ const READ_SOURCE = proof.accounts.admin;
 export const ERRORS = {
   3: "PriceMoved", 4: "ClubIsFull", 5: "TradingPaused", 6: "MaxClubsReached",
   7: "InvalidClubAddress", 8: "UnknownClub", 9: "InvalidAmount", 10: "InvalidLeverage",
-  11: "PositionNotFound", 12: "PositionClosed",
+  11: "PositionNotFound", 12: "PositionClosed", 21: "MatchInProgress",
 };
 
 const addr = (a) => new Address(a).toScVal();

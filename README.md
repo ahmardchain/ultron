@@ -15,13 +15,13 @@ Ultron is a continuous Long/Short market on 8 football clubs (`$ARS`, `$LIV`, `$
 ## Live demo
 
 - **App:** https://ultron-stellar.vercel.app
-- **Contract (testnet):** [`CDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PHWCM`](https://stellar.expert/explorer/testnet/contract/CDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PHWCM)
+- **Contract (testnet):** [`CCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35ZRQD`](https://stellar.expert/explorer/testnet/contract/CCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35ZRQD)
 - **Blend pool (testnet):** [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF)
 
 ### 60-second judge path (no wallet, no extension)
 
 1. Open https://ultron-stellar.vercel.app. This is the standalone Ultron landing page. Click **Launch app →** (or open https://ultron-stellar.vercel.app/#/markets). Club prices, the `$MCI` **PAUSED** badge and the Blend chip are read live from the testnet contract. Past results, dates and next kickoffs on the chart, the **LIVE AND NEXT.** strip and the Feed are read live from ESPN through `/api/fixtures`.
-2. Click **Try demo wallet**. The app creates a key in your browser and funds it with Friendbot USDC for fees, then gets 1,000 testnet USDC from Blend's public testnet faucet through the same-origin `/api/faucet` proxy (about 10–15 seconds).
+2. Click **Try demo wallet**. The app creates a key in your browser and funds it with Friendbot XLM for fees, then gets 1,000 testnet USDC from Blend's public testnet faucet through the same-origin `/api/faucet` proxy (about 10–15 seconds).
 3. Open `$ARS`, choose **Long** or **Short**, set an amount and leverage, and place the order. The transaction is signed by your demo wallet and sent to testnet; the toast links to the explorer.
 4. Open **Portfolio** to see the position read back from the contract, and the club's `W...` address. Close it to get margin + Blend yield + PnL back.
 5. Open **You** for the Blend pool, the bTokens the market holds, and the limits.
@@ -34,14 +34,14 @@ One Soroban contract serves all 8 clubs. Each club gets its own deterministic mu
 
 | Club | Mux id | `W...` address |
 |---|---:|---|
-| `$ARS` | 1 | `WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAAAEVLA` |
-| `$LIV` | 2 | `WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAAAJEYA` |
-| `$MCI` | 3 | `WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAAANUJA` |
-| `$CHE` | 4 | `WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAAASH6A` |
-| `$RMA` | 5 | `WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAAAWXPA` |
-| `$BAR` | 6 | `WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAAA3G4A` |
-| `$BAY` | 7 | `WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAAA7WNA` |
-| `$PSG` | 8 | `WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAABABSC` |
+| `$ARS` | 1 | `WCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35YAAAAAAAAAAAAHFZU` |
+| `$LIV` | 2 | `WCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35YAAAAAAAAAAAAKUKU` |
+| `$MCI` | 3 | `WCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35YAAAAAAAAAAAAOE3U` |
+| `$CHE` | 4 | `WCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35YAAAAAAAAAAAARXMU` |
+| `$RMA` | 5 | `WCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35YAAAAAAAAAAAAVH5U` |
+| `$BAR` | 6 | `WCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35YAAAAAAAAAAAAYWOU` |
+| `$BAY` | 7 | `WCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35YAAAAAAAAAAAA4G7U` |
+| `$PSG` | 8 | `WCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35YAAAAAAAAAAABDRAW` |
 
 **2. More to plug into: Blend v2 live pool.**
 Clubs play once or twice a week, so margin would otherwise sit idle most days. On `open_position` the contract supplies the trader's USDC margin to Blend pool `CCEBVD...` (authorizing the pool's token pull with `authorize_as_current_contract`). On `close_position` it withdraws the margin plus accrued Blend interest, then pays out margin + PnL.
@@ -53,37 +53,40 @@ Recorded on Stellar testnet on Dec 24, 2026 on the upgraded contract. Full recor
 1. **House reserve:** the admin funded the house reserve with 500 USDC (`fund_reserve`), so a winning trader is paid in full even if they close before the losing side.
 2. **Open Long `$ARS`** through the `$ARS` `W...` address: 100 USDC margin at 5x. The Blend pool emitted a supply of 1,000,000,000 stroops (100 USDC), minted as 923,066,904 bTokens. Position #1.
 3. **Open Short `$ARS`** the same way, 100 USDC at 5x, as the counterparty. Position #2.
-4. **Guards rejected on-chain:** a stale expected price (`PriceMoved`), a trade above the club's open-interest cap (`ClubIsFull`), an oracle report 8 days old (`StaleReport`), and an open on a paused club (`TradingPaused`).
+4. **On-chain kickoff lock + guards rejected on-chain:** once `ledger.timestamp >= club.next_kickoff_ts`, both `open_position` and `close_position` reject with `MatchInProgress` (#21) until 2-of-2 oracle settlement clears `next_kickoff_ts` to `0`. Also rejected on-chain: stale expected price (`PriceMoved` #3), trade above open-interest cap (`ClubIsFull` #4), 8-day-old oracle report (`StaleReport` #14), and trading on a paused club (`TradingPaused` #5).
 5. **Oracle conflict:** oracle A reported a demo `$MCI` match as 2-0, oracle B reported 1-0. The contract emitted `oracle_conflict`, paused `$MCI` and left its price at 191.74.
 6. **Real ESPN settlement:** the finished ESPN results were read from ESPN and both demo oracle keys submitted them: `$ARS` beat Manchester United **3-2** (ESPN event 401879204, 20 Dec 2026), moving `$ARS` from **362.35 to 376.844** (+4%), and `$LIV` beat Tottenham **2-1** (ESPN event 401879200, 19 Dec 2026).
-7. **Close, winner first:** the Long closed **first** and still received its full **+20 USDC** PnL (4% x 5 x 100 USDC), paid 120.0001222 USDC (Blend withdrew 100.0001222 USDC, yield +0.0001222). The profit was advanced from the house reserve (500 -> 480 USDC). Then the Short closed at -20 USDC and got back 80.0001222 USDC; its loss went to `house_pnl` (now 20 USDC).
+7. **Close, winner first:** the Long closed **first** and still received its full **+20 USDC** PnL (4% x 5 x 100 USDC), paid 120.0000345 USDC (Blend withdrew 100.0000345 USDC, yield +0.0000345). The profit was advanced from the house reserve (500 -> 480 USDC). Then the Short closed at -20 USDC and got back 80.0000345 USDC; its loss went to `house_pnl` (now 20 USDC).
 
 ## On-chain results
 
 | Step | Result | Transaction |
 |---|---|---|
-| upload wasm | SUCCESS | [`18a8b93a…c3dd`](https://stellar.expert/explorer/testnet/tx/18a8b93a68598cccc2bd753e9779101b517a7f96f5fdee27f2ddae5ad227c3dd) |
-| deploy ultron-market | SUCCESS | [`450a1808…379e`](https://stellar.expert/explorer/testnet/tx/450a1808bee998c33dac07f95c36efdc4ae13aa3d037af9651bdd29951dc379e) |
-| initialize 8 clubs + Blend pool + 2 oracles | SUCCESS | [`cb799464…d5cb`](https://stellar.expert/explorer/testnet/tx/cb7994647f95292f16a83bec224579ec4b75883add032aedac6bc3e035bdd5cb) |
-| fund_reserve 500 USDC house reserve from admin | SUCCESS, house_reserve = 500 USDC | [`425e0334…c3b4`](https://stellar.expert/explorer/testnet/tx/425e03345f6250e5bb33f9ab68637136f3eae1eff2ba14e3bfb4505f48ebc3b4) |
-| 1. open_position Long $ARS via $ARS W address, 100 USDC x5 | SUCCESS, position #1 | [`2c017897…aaec`](https://stellar.expert/explorer/testnet/tx/2c01789744fece00352986e9b3d5768c035457e09f01f406c2c3d0f436ffaaec) |
-| open_position Short $ARS via $ARS W address, 100 USDC x5 (counterparty) | SUCCESS, position #2 | [`04efef1b…f3d2`](https://stellar.expert/explorer/testnet/tx/04efef1b3950fa8f8c731f92ae241daa74820caf599b8c11f75ff3d1b2d7f3d2) |
-| 2a. guard PriceMoved (expected 300.00 vs 362.35, 0.5% tolerance) | FAILED as expected | [`765738bb…828c`](https://stellar.expert/explorer/testnet/tx/765738bb7b0f0fb9da12b9c38c7d1308ed3cd1ddff8b1fefd3f855f8eea9828c) |
-| admin lowers $CHE max_oi to 100 USDC | SUCCESS | [`ecb19121…f3f8`](https://stellar.expert/explorer/testnet/tx/ecb19121bf8609718131f882dfa4bc7e1f144dc2acf9c19c4359466e1cd7f3f8) |
-| 2b. guard ClubIsFull (100 USDC x5 = 500 USDC notional > 100 USDC cap) | FAILED as expected | [`fb9ffe41…f6c0`](https://stellar.expert/explorer/testnet/tx/fb9ffe41bb5a65ebab03f690b61b2b59fc9be805850014315d1316299a4ff6c0) |
-| admin restores $CHE max_oi | SUCCESS | [`e3ec3226…e3dc`](https://stellar.expert/explorer/testnet/tx/e3ec3226e41f325e0c0aca71d08b20058d9ada1a0f562cde46cdd84b76ade3dc) |
-| 3a. oracle A reports $MCI demo conflict match 2026121803 as 2-0 | Pending | [`f81e1ed3…9b9d`](https://stellar.expert/explorer/testnet/tx/f81e1ed3ef727adf884347bf11837c10cb879cd472acd9d54825328166549b9d) |
-| 3b. oracle B reports same match as 1-0 -> conflict, $MCI paused | ConflictPaused | [`dc7d0828…a771`](https://stellar.expert/explorer/testnet/tx/dc7d0828aabd79b2ac812e31cb8138458b432e83d3a95e80be0bf462ed9ba771) |
-| 3c. stale oracle report (timestamp 8 days old) | FAILED as expected | [`424806e0…5082`](https://stellar.expert/explorer/testnet/tx/424806e0aa3d73e1d0c30344c661f036ebdaaab79052e4b7a5f0b3864c865082) |
-| admin pauses $LIV for the TradingPaused guard | SUCCESS | [`149a3409…3393`](https://stellar.expert/explorer/testnet/tx/149a34092e8e79abc9f758b0783a7412b56dadd339bf94a422926804bf123393) |
-| 3e. guard TradingPaused (admin paused $LIV, then open $LIV) | FAILED as expected | [`453a256a…d6c8`](https://stellar.expert/explorer/testnet/tx/453a256ab5acb54bdc329a0165b6c3f76955addf1f9dfae6d4bf4752f655d6c8) |
-| admin unpauses $LIV | SUCCESS | [`90356418…5565`](https://stellar.expert/explorer/testnet/tx/90356418695d791ac37a902c6f78e112b2319852aed4e6fa157bd299208a5565) |
-| 4a. oracle A reports real ESPN event 401879204, $ARS 3-2 Manchester United (20 Dec 2026) | Pending | [`dacc95cf…0daf`](https://stellar.expert/explorer/testnet/tx/dacc95cf1666f8e8136713e5a699b06e4848b3b325d3d64f6de93583c56d0daf) |
-| 4b. oracle B reports the same -> settled, $ARS 362.35 -> 376.844 (+4%) | Settled | [`05b87f93…4712`](https://stellar.expert/explorer/testnet/tx/05b87f93d0552e2e4d018ff752aca954eefddcc1294ff1f73803b885a7e74712) |
-| 4c. oracle A reports real ESPN event 401879200, $LIV 2-1 Tottenham (19 Dec 2026) | Pending | [`ae66ea78…ebd1`](https://stellar.expert/explorer/testnet/tx/ae66ea781a4c1761ded0809f36e7846e7ccc935776617fe9efbc70eb1297ebd1) |
-| 4d. oracle B reports the same -> settled, $LIV | Settled | [`f5680b77…e542`](https://stellar.expert/explorer/testnet/tx/f5680b774bed0999dfcbc18410be368620d07d30556d635bc6af02144d7ee542) |
-| 5a. close_position long #1 FIRST (winner), Blend withdraw + yield + full profit from house reserve | +20 USDC, paid 120.0001222 USDC (+0.0001222 Blend yield) | [`2d688d33…c6e5`](https://stellar.expert/explorer/testnet/tx/2d688d334e008373a9e07ec59864302a471777fac286bc45ff81ea05fa33c6e5) |
-| 5b. close_position short #2 (loser), Blend withdraw + yield | -20 USDC, paid 80.0001222 USDC (+0.0001222 Blend yield) | [`e3304f63…67a2`](https://stellar.expert/explorer/testnet/tx/e3304f6391109a6c6b499caee41e84a74daca01483f9985193040580fa3767a2) |
+| upload wasm | SUCCESS | [`03459549…4e39`](https://stellar.expert/explorer/testnet/tx/034595493adf5006c8e7375e9c53edd52aede6e4973535691ac211bb45674e39) |
+| deploy ultron-market | SUCCESS | [`560b8778…54f8`](https://stellar.expert/explorer/testnet/tx/560b8778a73f048999d95d155686ae19634de0aba5a43c2b4e37e49c178e54f8) |
+| initialize 8 clubs + Blend pool + 2 oracles | SUCCESS | [`d0689865…3287`](https://stellar.expert/explorer/testnet/tx/d068986525ef2d73e5547bacad9fb722e5fdc75665f7164d699867cfaaef3287) |
+| fund_reserve 500 USDC house reserve from admin | SUCCESS | [`fe8a28ce…ff9d`](https://stellar.expert/explorer/testnet/tx/fe8a28ce272c2dd3cce8f42da2bbe70a52a626c5076152b79287fb5f2681ff9d) |
+| 1. open_position Long $ARS via $ARS W address, 100 USDC x5 | SUCCESS, position #1 | [`8fe4a630…a45d`](https://stellar.expert/explorer/testnet/tx/8fe4a630acc1a5b39d173573776942a2f7fb48d63f76101916628d9896b4a45d) |
+| open_position Short $ARS via $ARS W address, 100 USDC x5 (counterparty) | SUCCESS, position #2 | [`e3bef7a1…c3a8`](https://stellar.expert/explorer/testnet/tx/e3bef7a176a989414b8fe65b99b97cee24c114b17016c786751185fd3ff4c3a8) |
+| 2a. admin sets $ARS kickoff lock to now-60 (match in progress) | SUCCESS | [`de0e8295…4af8`](https://stellar.expert/explorer/testnet/tx/de0e82951f6ed770483b3907df0cd201cc47a68ed4083861a086aa60164f4af8) |
+| 2b. guard MatchInProgress (#21) — open_position on $ARS rejected during live match | FAILED as expected | [`e16fd425…03d2`](https://stellar.expert/explorer/testnet/tx/e16fd4253938382ffb978b23d55f77c1d0802028df5ce5386bb746603de603d2) |
+| 3a. oracle A reports real ESPN event 401879204, $ARS 3-2 Manchester United (20 Dec 2026) | SUCCESS | [`3050e6c1…9dcc`](https://stellar.expert/explorer/testnet/tx/3050e6c1a61016d48d53f41da50f56974f0c39f0db37e8d682bb77759f9b9dcc) |
+| 3b. oracle B reports the same -> settled, $ARS 362.35 -> 376.844 (+4%) and kickoff lock cleared to 0 | SUCCESS | [`3b647fd4…35c1`](https://stellar.expert/explorer/testnet/tx/3b647fd4d5cd9dfe564b7a483e53e505a3af129d4a49ff46efb26f48044035c1) |
+| 3c. oracle A reports real ESPN event 401879200, $LIV 2-1 Tottenham (19 Dec 2026) | SUCCESS | [`909b63de…420c`](https://stellar.expert/explorer/testnet/tx/909b63de2e8b7f8bd00eedbbb18500bd682a6752098dce99b9280f40eec4420c) |
+| 3d. oracle B reports the same -> settled, $LIV 129.33 -> 134.5032 (+4%) | SUCCESS | [`6125c8ae…fc34`](https://stellar.expert/explorer/testnet/tx/6125c8aecb33ff013574ccb93839c5e71e372cf8da564385e754cc2b37f7fc34) |
+| 4a. close_position long #1 FIRST (winner), Blend withdraw + yield + full profit from house reserve | SUCCESS | [`c8a92a86…6ac5`](https://stellar.expert/explorer/testnet/tx/c8a92a869a4e449ef264fcbede721f8d7e26655ed4f1061f37ecb01f5a016ac5) |
+| 4b. close_position short #2 (loser), Blend withdraw + yield | SUCCESS | [`efd09ff3…735d`](https://stellar.expert/explorer/testnet/tx/efd09ff3ce69ef4bcb2ffe61fe32d07b8add15753c2ebebc5f882c30dffe735d) |
+| 5a. guard PriceMoved (expected 300.00 vs 376.844, 0.5% tolerance) | FAILED as expected | [`7cd4841f…b2f4`](https://stellar.expert/explorer/testnet/tx/7cd4841fd1612c87d745f8db0179ba27e10fbab364dcd741d7c24f8fec2fb2f4) |
+| admin lowers $CHE max_oi to 100 USDC | SUCCESS | [`a8f9ea48…35c9`](https://stellar.expert/explorer/testnet/tx/a8f9ea483ce42a8586429116c032ce08e3b86512efc5a205bfcc0724fd4235c9) |
+| 5b. guard ClubIsFull (100 USDC x5 = 500 USDC notional > 100 USDC cap) | FAILED as expected | [`a40c4849…232a`](https://stellar.expert/explorer/testnet/tx/a40c4849538da11945ba26272a04f2a9fb8a8bae6109a3e4bc123e96b36d232a) |
+| admin restores $CHE max_oi | SUCCESS | [`a15aad06…04ff`](https://stellar.expert/explorer/testnet/tx/a15aad065e18106c9255a1723401d9452de5280a74c7e94f3723efdd1a3204ff) |
+| 5c. oracle A reports $MCI demo conflict match 2026121803 as 2-0 | SUCCESS | [`6f70d9c5…5b01`](https://stellar.expert/explorer/testnet/tx/6f70d9c507d2e380caba47b84fa3c97730b15fce39483d946b44b05b389a5b01) |
+| 5d. oracle B reports same match as 1-0 -> conflict, $MCI paused | SUCCESS | [`029a31f2…6752`](https://stellar.expert/explorer/testnet/tx/029a31f215037c5a09e040320d1f66b83e08465a1955c87046ec7463b26f6752) |
+| 5e. stale oracle report (timestamp 8 days old) | FAILED as expected | [`b26fb512…d401`](https://stellar.expert/explorer/testnet/tx/b26fb512bb265a00b3b38b1576f074d4036d29ffbbb846de17cd25e96a2ed401) |
+| admin pauses $LIV for the TradingPaused guard | SUCCESS | [`2f303b9e…090d`](https://stellar.expert/explorer/testnet/tx/2f303b9e904b743b4abea7645a9ddb37a5b464bcd3f3bca6a288126f9657090d) |
+| 5f. guard TradingPaused (admin paused $LIV, then open $LIV) | FAILED as expected | [`09916e07…4b02`](https://stellar.expert/explorer/testnet/tx/09916e07e46188278c1ac536e6868a8f5c47c894828e132dc3e04b6e13704b02) |
+| admin unpauses $LIV | SUCCESS | [`2210b14a…f7ed`](https://stellar.expert/explorer/testnet/tx/2210b14a19fc197d970b9a8f0d30a8f223489ad34662681c6569deae2e28f7ed) |
+| 6. admin schedules future ESPN kickoff locks on all 8 clubs (strictly in the future so trading is open now) | SUCCESS | [`bd646336…c206`](https://stellar.expert/explorer/testnet/tx/bd6463361df8c1ae8d5b52492856547b33ccad2847003c28f3ed90769bbcc206) |
 
 - Contract wasm hash: `f0d5acaa051768948b479688697faeb474c97de5f399926fe8f39e42daeb0391`
 - Collateral: Blend testnet USDC SAC `CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU` (classic `USDC:GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56`, Blend pool reserve index 3)
@@ -112,7 +115,7 @@ The script needs the Stellar CLI, `curl`, `jq` and `python3`, and no keys. It re
 - that the four guard transactions are `FAILED` on-chain with the expected contract error codes
 - the `oracle_conflict` event, that `$MCI` is paused, the stored real ESPN settlements (`$ARS` 3-2 Man United, 362.35 -> 376.844; `$LIV` 2-1 Tottenham), that the winning Long closed first and got its full profit, that the house reserve is funded, and that storage TTL is above 14 days
 
-Last run: **32 passed, 0 failed** ([`evidence/verify-output.txt`](evidence/verify-output.txt)).
+Last run: **34 passed, 0 failed** ([`evidence/verify-output.txt`](evidence/verify-output.txt)).
 
 Unit tests: `cd contracts && cargo test` runs 19 tests covering 8-club init, `W...` routing for ids 1..8, rejection of foreign, id-less and id-9 muxed addresses, Blend supply/withdraw and yield, `PriceMoved`, `ClubIsFull`, `TradingPaused`, distinct-club counting for `MaxClubsReached`, dual-oracle settlement and PnL, conflict pause, stale/future/unknown oracle, the profit cap, winner-closes-first paid from the house reserve (and still capped without it), reserve funding and admin withdraw, one ESPN event settled separately for two clubs, a conflict on one club not blocking the other, and TTL extension beyond 30 days.
 

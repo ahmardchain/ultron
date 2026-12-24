@@ -12,6 +12,32 @@ const TEAMS = Object.fromEntries(MD.teams.map((t) => [t.code, t]));
 const CODES = MD.teams.map((t) => t.code);
 const ID2CODE = Object.fromEntries(Object.entries(C.CLUB_ID).map(([k, v]) => [v, k]));
 
+const LANDING_ANCHORS = { "lp-clubs": "lp-clubs", "lp-how": "lp-how", "lp-verify": "lp-verify", "lp-proof": "lp-verify" };
+function landingAnchor() {
+  const h = location.hash.replace(/^#/, "");
+  return LANDING_ANCHORS[h] || null;
+}
+function parseRoute() {
+  const h = location.hash.replace(/^#\/?/, "");
+  if (landingAnchor()) return { page: "landing", arg: undefined };
+  const [page, arg] = h.split("/");
+  return { page: page || "landing", arg };
+}
+function scrollToAnchor(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const nav = document.getElementById("nav");
+  const off = (nav ? nav.getBoundingClientRect().height : 0) + 12;
+  window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - off, behavior: "smooth" });
+}
+window.addEventListener("hashchange", () => {
+  const anchor = landingAnchor();
+  const prev = S.route;
+  S.route = parseRoute();
+  if (anchor) { if (prev.page !== "landing") render(); scrollToAnchor(anchor); return; }
+  if (prev.page !== S.route.page || prev.arg !== S.route.arg) { S.cz = { zoom: null, level: 1 }; }
+  render(); window.scrollTo(0, 0);
+});
 const S = {
   route: parseRoute(),
   clubs: {},
@@ -31,16 +57,9 @@ const S = {
   cz: { zoom: null, level: 1 },
   q: "",
   votes: JSON.parse(localStorage.getItem("ultron-votes") || "{}"),
-  replay: null,
   busy: false,
 };
 
-function parseRoute() {
-  const h = location.hash.replace(/^#\/?/, "");
-  const [page, arg] = h.split("/");
-  return { page: page || "landing", arg };
-}
-window.addEventListener("hashchange", () => { stopReplay(); const prev = S.route; S.route = parseRoute(); if (prev.page !== S.route.page || prev.arg !== S.route.arg) { S.cz = { zoom: null, level: 1 }; } render(); window.scrollTo(0, 0); });
 const go = (h) => { location.hash = h; };
 
 function loadWallet() {
@@ -278,8 +297,8 @@ function voteHTML(code) {
   const word = { W: "win", D: "draw", L: "lose" };
   const top = ["W", "D", "L"].sort((a, b) => base[b] - base[a])[0];
   const say = v
-    ? `You said <b class="r${v}">${word[v]}</b>. <b class="mono">${pct(v)}%</b> of ${esc(t.name)} fans agree`
-    : `<b class="mono">${base[top]}%</b> of ${esc(t.name)} fans say ${word[top]}. <b>You?</b>`;
+    ? `Your call: <b class="r${v}">${word[v]}</b> · model lean <b class="mono">${base[top]}%</b> ${word[top]} <span class="muted">(saved locally)</span>`
+    : `Model lean: <b class="mono">${base[top]}%</b> ${word[top]} · <b>Pick your call</b> <span class="muted">(saved locally)</span>`;
   return `<div class="fanvote"><p>${say}</p><div class="votebtns">${["W", "D", "L"].map((k) => `<button class="btn sm vote r${k} ${v === k ? "on" : ""}" data-vote="${code}:${k}" aria-pressed="${v === k}">${word[k].toUpperCase()}${v ? ` <span class="mono vp">${pct(k)}%</span>` : ""}</button>`).join("")}</div></div>`;
 }
 function actionStrip(code) {
@@ -368,7 +387,7 @@ function renderLanding() {
       <div class="panel glass">
         <div class="kicker">01 · Protocol 30 (CAP-84)</div>
         <h3>One W… address per club</h3>
-        <p class="muted">Each club has its own muxed Soroban contract address. Deposits route directly to that club market without extra routing hops.</p>
+        <p class="muted">Each club has its own CAP-84 muxed address (the contract's C-address plus a club id 1–8). <span class="mono">open_position</span> takes that W… address and routes the order to the club named by its id.</p>
       </div>
       <div class="panel glass">
         <div class="kicker">02 · Blend v2 live pool</div>
@@ -386,7 +405,7 @@ function renderLanding() {
   <section class="lp-sec lp-verify panel glass" id="lp-verify">
     <div>
       <div class="kicker">Verified on Stellar Testnet</div>
-      <h2 style="margin:6px 0 8px">Every price and trade settles on-chain.</h2>
+      <h2 style="margin:6px 0 8px">Club prices, positions, and Blend yield settle on-chain.</h2>
       <p class="muted" style="margin:0;max-width:560px;line-height:1.5">Contract <a class="mono" target="_blank" rel="noopener" href="${C.EXPLORER_CONTRACT(C.CONTRACT)}">${C.CONTRACT}</a> · Blend pool <a class="mono" target="_blank" rel="noopener" href="${C.EXPLORER_CONTRACT(C.BLEND_POOL)}">${short(C.BLEND_POOL, 6)}</a></p>
     </div>
     <button class="btn primary lp-cta-main" data-go="#/markets">Launch Ultron →</button>
@@ -426,10 +445,6 @@ function ticketHTML(code) {
     <div class="seg ${side}" style="--n:2;--i:${side === "long" ? 0 : 1}"><div class="thumb"></div>
       <button class="${side === "long" ? "on" : ""}" data-side="long">LONG ↑</button>
       <button class="${side === "short" ? "on" : ""}" data-side="short">SHORT ↓</button></div>
-    <div class="seg" style="--n:2;--i:${tk.type === "market" ? 0 : 1};margin-top:10px"><div class="thumb"></div>
-      <button class="${tk.type === "market" ? "on" : ""}" data-otype="market">Market</button>
-      <button class="${tk.type === "limit" ? "on" : ""}" data-otype="limit">Limit</button></div>
-    ${tk.type === "limit" ? `<p class="notice">Limit orders aren't on the contract yet. Market orders are live on testnet.</p>` : ""}
     <div class="field"><label><span>Amount</span><span>Cash ${S.kp ? fmt(C.fromStroops(S.balance)) : "—"} XLM</span></label>
       <div class="amount glass-inner"><input id="amt" type="number" min="0" step="1" value="${esc(tk.amount)}" inputmode="decimal"/><span class="mono muted">XLM</span></div>
       <div class="quick">${[10, 25, 50].map((v) => `<button class="btn sm" data-amt="${v}">${v}</button>`).join("")}<button class="btn sm" data-amt="max">Max</button></div></div>
@@ -442,11 +457,11 @@ function ticketHTML(code) {
       <div class="kv"><span>If they lose</span><span class="mono ${move(nx.lose || 0) >= 0 ? "up" : "down"}">${move(nx.lose || 0) >= 0 ? "+" : ""}${fmt(move(nx.lose || 0))} XLM</span></div>
       <div class="kv"><span>Max slippage</span><span class="mono">${(tk.slip / 100).toFixed(1)}%</span></div>
     </div>
-    <div class="field"><button class="btn block ${side}" id="place" ${paused || tk.type === "limit" ? "disabled" : ""}>${paused ? "Trading is paused" : `${side === "long" ? "Long" : "Short"} ${esc(t.name)} · ${fmt(amt, 0)} XLM`}</button></div>
-    <div class="field"><div class="muted" style="font-size:12px;margin-bottom:3px">$${code} deposit address · Protocol 30 muxed</div><div class="waddr">${esc(C.CLUB_W[code])}</div></div>
+    <div class="field"><button class="btn block ${side}" id="place" ${paused ? "disabled" : ""}>${paused ? "Trading is paused" : `${side === "long" ? "Long" : "Short"} ${esc(t.name)} · ${fmt(amt, 0)} XLM`}</button></div>
+    <div class="field"><div class="muted" style="font-size:12px;margin-bottom:3px">$${code} club address · CAP-84 muxed, passed to open_position to route this order</div><div class="waddr">${esc(C.CLUB_W[code])}</div></div>
     ${club ? `<div class="notice">Open interest ${fmt(Number(club.open_interest) / 1e7, 0)} / ${fmt(Number(club.max_oi) / 1e7, 0)} XLM${club.paused ? " · paused by oracle guard" : ""}</div>` : ""}
     <div class="field"><div class="muted" style="font-size:12px;margin-bottom:6px">Guard checks · real calls simulated against the live contract</div>
-      <div class="quick" style="flex-wrap:wrap"><button class="btn sm" data-guard="price">Price moved</button><button class="btn sm" data-guard="full">Club is full</button><button class="btn sm" data-guard="paused">Paused</button><button class="btn sm" data-guard="max">Eight clubs</button></div></div>
+      <div class="quick" style="flex-wrap:wrap"><button class="btn sm" data-guard="price">Price moved</button><button class="btn sm" data-guard="full">Club is full</button><button class="btn sm" data-guard="paused">Paused</button><button class="btn sm" data-guard="max">Distinct clubs</button></div></div>
     ${!S.kp ? `<div class="notice">No wallet yet. Placing an order creates a Friendbot-funded demo wallet for you.</div>` : ""}
   </aside>`;
 }
@@ -576,71 +591,10 @@ function renderYou() {
   </div>
   <div class="panel glass" style="margin-top:16px"><div class="kicker">Proof transactions</div>
     ${p.transactions.filter((t) => !t.step.includes("superseded")).map((t) => `<div class="kv"><span>${esc(t.step)}</span><a class="mono" style="font-size:11px" target="_blank" rel="noopener" href="${C.EXPLORER_TX(t.hash)}">${short(t.hash, 8)} · ${t.status}</a></div>`).join("")}</div>
-  <div class="panel glass" style="margin-top:16px"><div class="kicker">Limits</div><p class="muted" style="font-size:13.5px;line-height:1.5">Testnet only. Match results are submitted by two demo oracle accounts, not live football feeds. Profit on a winning position is paid from net losses of other traders held by the market, so it can be capped. Limit orders are not on-chain yet. Collateral is testnet XLM so every judge can self-fund with Friendbot.</p></div>`;
+  <div class="panel glass" style="margin-top:16px"><div class="kicker">Limits</div><p class="muted" style="font-size:13.5px;line-height:1.5">Testnet only. Match results are submitted by two demo oracle keys that read finished scores from ESPN, not by independent outside reporters. Profit on a winning position is paid from net trader losses plus the admin-funded house reserve, so it is only capped if both run out. Only market orders exist on-chain. Collateral is testnet XLM so every judge can self-fund with Friendbot.</p></div>`;
 }
 
-function drawChart(code, override) {
-  const cv = $("#chart");
-  if (!cv) return;
-  const dpr = window.devicePixelRatio || 1;
-  const w = cv.clientWidth, h = cv.clientHeight;
-  cv.width = w * dpr; cv.height = h * dpr;
-  const ctx = cv.getContext("2d");
-  ctx.scale(dpr, dpr);
-  const vals = override || seriesOf(code, S.range);
-  if (vals.length < 2) return;
-  const mn = Math.min(...vals), mx = Math.max(...vals), r = mx - mn || 1;
-  const padL = 8, padR = 64, padT = 14, padB = 16;
-  const X = (i) => padL + (i / (vals.length - 1)) * (w - padL - padR);
-  const Y = (v) => padT + (1 - (v - mn) / r) * (h - padT - padB);
-  const dk = true;
-  ctx.clearRect(0, 0, w, h);
-  ctx.strokeStyle = dk ? "rgba(255,255,255,.09)" : "rgba(17,19,21,.07)"; ctx.lineWidth = 1;
-  ctx.font = "11px 'Space Mono', monospace"; ctx.fillStyle = dk ? "#98A0AB" : "#68707A";
-  for (let k = 0; k <= 3; k++) {
-    const v = mn + (r * k) / 3, y = Y(v);
-    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR + 6, y); ctx.stroke();
-    ctx.fillText(fmt(v, 1), w - padR + 10, y + 4);
-  }
-  const up = vals[vals.length - 1] >= vals[0];
-  const col = up ? (dk ? "#16A34A" : "#0D7A43") : (dk ? "#E11D48" : "#C81E3A");
-  const grad = ctx.createLinearGradient(0, padT, 0, h - padB);
-  grad.addColorStop(0, up ? (dk ? "rgba(22,163,74,.26)" : "rgba(13,122,67,.16)") : (dk ? "rgba(225,29,72,.24)" : "rgba(200,30,58,.14)"));
-  grad.addColorStop(1, dk ? "rgba(22,24,28,0)" : "rgba(255,255,255,0)");
-  ctx.beginPath(); vals.forEach((v, i) => (i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v))));
-  ctx.lineTo(X(vals.length - 1), h - padB); ctx.lineTo(X(0), h - padB); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
-  ctx.beginPath(); vals.forEach((v, i) => (i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v))));
-  ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
-  const lx = X(vals.length - 1), ly = Y(vals[vals.length - 1]);
-  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(lx, ly, 4, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = dk ? "#16181C" : "#fff"; ctx.lineWidth = 2; ctx.stroke();
-  for (const p of S.positions.filter((p) => p.open && ID2CODE[p.club_id] === code)) {
-    const e = Number(p.entry_price) / 1e7;
-    if (e < mn || e > mx) continue;
-    ctx.setLineDash([4, 4]); ctx.strokeStyle = isShort(p) ? (dk ? "#E11D48" : "#C81E3A") : (dk ? "#16A34A" : "#0D7A43"); ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(padL, Y(e)); ctx.lineTo(w - padR, Y(e)); ctx.stroke(); ctx.setLineDash([]);
-  }
-}
 window.addEventListener("resize", () => redrawCharts());
-
-function stopReplay() { if (S.replay) { clearInterval(S.replay); S.replay = null; } }
-function startReplay(code) {
-  const rp = MD.replay[code];
-  if (!rp) return;
-  const pts = rp.pts.map((p) => p[1]);
-  let i = 2;
-  const btn = $("#replay"); if (btn) btn.textContent = "Stop replay";
-  S.replay = setInterval(() => {
-    i++;
-    const slice = pts.slice(0, Math.max(2, i));
-    drawChart(code, slice);
-    const t = rp.pts[Math.min(i, rp.pts.length) - 1][0];
-    const min = Math.max(0, Math.min(90, Math.round((t - rp.ko) / 60000)));
-    const m = $("#replaymin"); if (m) m.textContent = i >= pts.length ? "FT" : min + "′";
-    const bp = $("#bigprice"); if (bp) bp.textContent = fmt(slice[slice.length - 1]);
-    if (i >= pts.length) { stopReplay(); const b = $("#replay"); if (b) b.textContent = "Replay last game"; }
-  }, 220);
-}
 
 async function ensureWallet() {
   if (S.kp) return true;
@@ -676,7 +630,7 @@ function guardSheet(e, code) {
     case 3: return sheet({ icon: "bad", title: "The price moved", body: "It changed while your order was going in." + nothing, code: e, actions: [["Try again", "close"]] });
     case 4: return sheet({ icon: "bad", title: "Club is full", body: `There's no room for this much on $${code} right now. A smaller amount may fit.` + nothing, code: e, actions: [["Change the amount", "close"]] });
     case 5: return sheet({ icon: "bad", title: "Trading is paused", body: `$${code} stops for a moment when its price can't be trusted.` + nothing, code: e, actions: [["Got it", "close"]] });
-    case 6: return sheet({ icon: "bad", title: "Eight clubs is the most", body: "Close one to open another." + nothing, code: e, actions: [["See my trades", "#/portfolio"]] });
+    case 6: return sheet({ icon: "bad", title: "Too many distinct clubs", body: "Close a position in another club to open this one." + nothing, code: e, actions: [["See my trades", "#/portfolio"]] });
     default: return sheet({ icon: "bad", title: "Order not placed", body: esc(String(e.message || e)).slice(0, 240) + nothing, code: e, actions: [["Got it", "close"]] });
   }
 }
@@ -693,7 +647,7 @@ async function closePosition(id) {
     sheet({ icon: pnl >= 0 ? "good" : "bad", title: "Position closed", body: "Margin was withdrawn from Blend with accrued interest and paid to your wallet.",
       kv: [["Withdrawn from Blend", fmt(Number(x.withdrawn_from_blend) / 1e7, 7) + " XLM"], ["Blend interest", "+" + fmt(Number(x.blend_yield) / 1e7, 7) + " XLM"], ["PnL", (pnl >= 0 ? "+" : "") + fmt(pnl) + " XLM"], ["Payout", fmt(Number(x.payout) / 1e7, 7) + " XLM"], ["Exit price", fmt(Number(x.exit_price) / 1e7)]],
       tx: r.hash, actions: [["Done", "close"]] });
-  } catch (e) { sheet({ icon: "bad", title: "Could not close", body: esc(String(e.message || e)).slice(0, 240), actions: [["Got it", "close"]] }); }
+  } catch (e) { sheet({ icon: "bad", title: "Could not close", body: esc(String(e.message || e)).slice(0, 300) + " Your position is unchanged.", tx: e.hash, actions: [["Got it", "close"]] }); }
   finally { S.busy = false; render(); }
 }
 
@@ -708,10 +662,12 @@ async function guardCheck(kind) {
   else if (kind === "full") args = C.argsOpen(me, code, "long", C.toStroops(100000), 30, price, 100);
   else args = C.argsOpen(me, code, "long", C.toStroops(10), 2, price, 100);
   const r = await C.simulateWrite(S.kp, "open_position", args);
-  if (r.ok) return toast("The contract accepted this check");
-  if (kind === "max" && r.code !== 6) {
-    return sheet({ icon: "info", title: "Eight clubs is the most", body: BT + "This guard fires when one trader holds open positions in 8 clubs and opens a 9th. Your demo wallet holds \${S.positions.filter((p) => p.open).length} open position(s), so the live contract answered with \${r.code ? 'error #' + r.code + ' ' + (C.ERRORS[r.code] || '') : 'success'} instead. It is covered by the unit test guard_max_clubs_reached." + BT, actions: [["Got it", "close"]] });
+  if (kind === "max" && (r.ok || r.code !== 6)) {
+    const openClubs = new Set(S.positions.filter((p) => p.open).map((p) => p.club_id)).size;
+    const answered = r.code ? `error #${r.code} ${C.ERRORS[r.code] || ""}` : "success";
+    return sheet({ icon: "info", title: "Distinct-club cap", body: `MaxClubsReached counts the distinct clubs where a trader holds open positions (cap 8). Your demo wallet holds open positions in ${openClubs} club(s), so the live contract answered with ${esc(answered)} instead. With 8 listed clubs a trader can never hold more than 8 distinct clubs, so this guard is covered by the unit test guard_max_clubs_counts_distinct_clubs.`, actions: [["Got it", "close"]] });
   }
+  if (r.ok) return toast("The contract accepted this check");
   guardSheet({ code: r.code, message: r.error }, code);
 }
 
@@ -750,7 +706,7 @@ document.addEventListener("click", (ev) => { if (!ev.target.closest(".searchwrap
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { const b = $("#searchres"); if (b) b.hidden = true; } if (ev.key === "Enter" && ev.target.id === "clubsearch") { const first = $("#searchres [data-go]"); if (first) { S.q = ""; go(first.dataset.go); } } });
 
 document.addEventListener("click", async (ev) => {
-  const el = ev.target.closest("[data-go],[data-demo],[data-hero],[data-hrange],[data-zlvl],[data-reset],[data-zoomgame],[data-unzoom],[data-vote],[data-trade],[data-league],[data-side],[data-otype],[data-amt],[data-range],[data-close],[data-guard],[data-sheet-action],[data-close-sheet],#place,#replay,#refund,#newwallet");
+  const el = ev.target.closest("[data-go],[data-demo],[data-hero],[data-hrange],[data-zlvl],[data-reset],[data-zoomgame],[data-unzoom],[data-vote],[data-trade],[data-league],[data-side],[data-amt],[data-range],[data-close],[data-guard],[data-sheet-action],[data-close-sheet],#place,#refund,#newwallet");
   if (!el) return;
   if (el.hasAttribute("data-close-sheet") && ev.target === el) return closeSheet();
   if (el.dataset.sheetAction !== undefined) { const a = el.dataset.sheetAction; closeSheet(); if (a !== "close") go(a); return; }
@@ -766,14 +722,11 @@ document.addEventListener("click", async (ev) => {
   if (el.hasAttribute("data-demo")) { el.disabled = true; try { await createDemoWallet(); } catch (e) { toast(e.message); } render(); return; }
   if (el.dataset.league) { S.league = el.dataset.league; return render(); }
   if (el.dataset.side) { S.ticket.side = el.dataset.side; return render(); }
-  if (el.dataset.otype) { S.ticket.type = el.dataset.otype; return render(); }
   if (el.dataset.amt) { const v = el.dataset.amt; S.ticket.amount = v === "max" ? Math.max(0, Math.floor(C.fromStroops(S.balance) - 2)) : Number(v); return render(); }
   if (el.dataset.range) { S.range = el.dataset.range; return render(); }
   if (el.dataset.guard) return guardCheck(el.dataset.guard);
-  if (el.dataset.guard) return guardCheck(el.dataset.guard);
   if (el.dataset.close) return closePosition(el.dataset.close);
   if (el.id === "place") return placeOrder(S.route.arg);
-  if (el.id === "replay") { if (S.replay) { stopReplay(); render(); } else startReplay(S.route.arg); return; }
   if (el.id === "refund" && S.kp) { await C.fundWithFriendbot(S.kp.publicKey()); await refreshWallet(); toast("Topped up"); return render(); }
   if (el.id === "newwallet") { localStorage.removeItem("ultron-demo-secret"); S.kp = null; try { await createDemoWallet(); } catch (e) { toast(e.message); } return render(); }
 });
@@ -786,15 +739,16 @@ function updateTicketNumbers() {
   if (S.route.page !== "club") return;
   const code = S.route.arg, tk = S.ticket, t = TEAMS[code];
   const btn = $("#place");
-  if (btn && !isPaused(code) && tk.type !== "limit") btn.textContent = `${tk.side === "long" ? "Long" : "Short"} ${t.name} · ${fmt(Number(tk.amount) || 0, 0)} XLM`;
+  if (btn && !isPaused(code)) btn.textContent = `${tk.side === "long" ? "Long" : "Short"} ${t.name} · ${fmt(Number(tk.amount) || 0, 0)} XLM`;
 }
 
 (async function boot() {
   loadWallet();
   render();
+  if (landingAnchor()) setTimeout(() => scrollToAnchor(landingAnchor()), 50);
   await Promise.all([refreshChain(), refreshWallet(), refreshFixtures().then((ok) => { if (ok) resetTimelineCache(); })]);
   render();
-  setInterval(() => { refreshFixtures().then((ok) => { if (ok && !S.replay) { resetTimelineCache(); const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement; if (!keep) render(); } }); }, 60000);
+  setInterval(() => { refreshFixtures().then((ok) => { if (ok) { resetTimelineCache(); const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement; if (!keep) render(); } }); }, 60000);
   setInterval(() => { document.querySelectorAll(".fxcd").forEach((el) => { const card = el.closest("[data-go]"); const c = card && (card.dataset.go || "").split("/")[2]; if (c && TEAMS[c]) el.textContent = koCountdown(TEAMS[c].next); }); }, 1000);
-  setInterval(async () => { if (S.busy) return; await refreshChain(); if (!S.replay) { const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement; if (!keep) render(); } }, 20000);
+  setInterval(async () => { if (S.busy) return; await refreshChain(); { const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement; if (!keep) render(); } }, 20000);
 })();

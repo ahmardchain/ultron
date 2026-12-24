@@ -168,7 +168,7 @@ export function drawMatchChart(id, code, st, live) {
     next += '<rect x="' + z0.toFixed(1) + '" y="2" width="' + Math.max(0, RE - z0).toFixed(1) + '" height="' + (base - 2) + '" fill="#fff" fill-opacity=".022"/>';
     next += '<line x1="' + z0.toFixed(1) + '" x2="' + z0.toFixed(1) + '" y1="2" y2="' + base + '" stroke="#6E7480" stroke-opacity=".35" stroke-dasharray="2 3"/>';
     next += '<line x1="' + RE + '" x2="' + RE + '" y1="2" y2="' + base + '" stroke="#6E7480" stroke-opacity=".25" stroke-dasharray="2 3"/>';
-    const lab = RE - z0 > 130 ? "Next · vs " + esc(nx.opp || "") : "Next";
+    const lab = RE - z0 > 130 ? "Next · " + (nx.home === false ? "at " : "vs ") + esc(nx.opp || "") : "Next";
     next += '<text x="' + (z0 + 8).toFixed(1) + '" y="18" fill="#98A0AB" font-family="Space Grotesk" font-size="11">' + lab + '</text>';
     if (nx.ko && RE - z0 > 130) bscore += '<text x="' + ((z0 + RE) / 2).toFixed(1) + '" y="' + (base + 18) + '" text-anchor="middle" fill="#7E8590" font-family="Space Grotesk" font-size="11">' + dmy(nx.ko) + '</text>';
     next += '<path class="flow" style="' + flow + '" d="M' + lx.toFixed(1) + ' ' + ly.toFixed(1) + ' H' + mid.toFixed(1) + '" stroke="' + col + '" stroke-opacity=".7" stroke-width="1.6" stroke-dasharray="4 4" fill="none"/>';

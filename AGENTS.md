@@ -11,7 +11,7 @@ Ultron: a Long/Short market on 8 football clubs on Stellar testnet (Protocol 30)
 ## Environment
 - No environment variables or secrets are needed to run the web app, the tests, or `./scripts/verify`.
 - The web app creates a testnet demo key in the browser and funds it from Friendbot. Never commit secret keys (`S...` seeds).
-- Tools: Node 20+, Rust stable with the `wasm32v1-none` target, Stellar CLI 30.x, `curl`, `jq`, `python3`.
+- Tools: Node 20+, Rust stable with the `wasm32v1-none` target, Stellar CLI 30.x, `curl`, `jq`, `python3`. Contract builds need Rust 1.91+ (tested on 1.100.1).
 
 ## Commands
 ```bash
@@ -23,10 +23,10 @@ npm run preview
 
 # contract
 cd contracts
-cargo test         # 13 tests
+cargo test         # 19 tests
 stellar contract build
 
-# verify the live testnet deployment (expect "25 passed, 0 failed")
+# verify the live testnet deployment (expect "29 passed, 0 failed")
 ./scripts/verify
 ```
 
@@ -34,6 +34,6 @@ stellar contract build
 Open https://ultron-stellar.vercel.app, click **Launch app →** (or open `#/markets`), click **Try demo wallet**, open `$ARS`, place a Long or Short, then close it from **Portfolio**.
 
 ## Deployed
-- Contract: `CAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GZMIM` (testnet)
+- Contract: `CC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDW23S` (testnet)
 - Blend pool: `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF` (testnet)
 - Vercel project: `ultron-stellar`, root directory `web/`

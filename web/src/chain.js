@@ -1,6 +1,6 @@
 // Ultron <-> Stellar Protocol 30 testnet.
 import {
-  Address, Contract, Keypair, Networks, TransactionBuilder, nativeToScVal, scValToNative, rpc, xdr,
+  Address, Contract, Keypair, Networks, SorobanDataBuilder, TransactionBuilder, nativeToScVal, scValToNative, rpc, xdr,
 } from "@stellar/stellar-sdk";
 import proof from "./testnet-proof.json";
 
@@ -71,8 +71,47 @@ export async function simulateWrite(kp, fn, args) {
   return { ok: true, result: norm(scValToNative(sim.result.retval)) };
 }
 
-/** Simulate, sign with the demo key, send, wait. Throws {code} on contract guard rejection. */
-export async function sendWrite(kp, fn, args) {
+/** Add CPU-instruction headroom to an assembled tx (Blend's cost varies between simulation and execution). */
+function withInstructionHeadroom(prepared, extra) {
+  const env = xdr.TransactionEnvelope.fromXdr(prepared.toEnvelope().toXdr(), "base64");
+  const sd = env.v1.tx.ext.sorobanData;
+  if (!sd) return prepared;
+  const r = sd.resources;
+  const bumped = new SorobanDataBuilder(sd)
+    .setResources(Math.min(0xffffffff, r.instructions + extra), r.diskReadBytes, r.writeBytes)
+    .setResourceFee(BigInt(sd.resourceFee) * 2n)
+    .build();
+  return TransactionBuilder.cloneFrom(prepared, { fee: String(BigInt(prepared.fee) + BigInt(sd.resourceFee) * 2n + 100000n) })
+    .setSorobanData(bumped)
+    .build();
+}
+
+/** Pull a readable failure reason (contract error code or host error) from a failed tx. */
+async function failureReason(hash) {
+  try {
+    const res = await fetch(RPC_URL, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getTransaction", params: { hash } }) }).then((r) => r.json());
+    const r = res.result || {};
+    const blob = JSON.stringify(r);
+    const code = contractErrorCode(blob);
+    let host = null;
+    for (const ev of r.diagnosticEventsXdr || []) {
+      try {
+        const d = xdr.DiagnosticEvent.fromXdr(ev, "base64");
+        const txt = JSON.stringify(d.toXdrObject ? d.toXdrObject() : {});
+        const m = /"(budget|exceededLimit|arithDomain|internal|storage|auth|context|value|object|crypto|contract)"/.exec(txt);
+        if (/exceed|budget/i.test(txt)) host = "resource limit exceeded";
+        else if (!host && m) host = m[1];
+      } catch {}
+    }
+    if (code) return { code, reason: `contract error #${code} ${ERRORS[code] || ""}`.trim(), budget: false };
+    return { code: null, reason: host || "transaction failed on-chain", budget: !!host && /resource|budget/.test(host) };
+  } catch {
+    return { code: null, reason: "transaction failed on-chain", budget: false };
+  }
+}
+
+async function submitOnce(kp, fn, args, extra) {
   const tx = await buildTx(kp.publicKey(), fn, args);
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) {
@@ -81,21 +120,45 @@ export async function sendWrite(kp, fn, args) {
     e.simulation = true;
     throw e;
   }
-  const prepared = rpc.assembleTransaction(tx, sim).build();
+  let prepared = rpc.assembleTransaction(tx, sim).build();
+  try { prepared = withInstructionHeadroom(prepared, extra); } catch (e) { console.warn("headroom", e); }
   prepared.sign(kp);
   const sent = await server.sendTransaction(prepared);
-  if (sent.status === "ERROR") throw new Error("Send failed: " + JSON.stringify(sent.errorResult));
+  if (sent.status === "ERROR") {
+    const e = new Error("Send failed: " + JSON.stringify(sent.errorResult));
+    e.hash = sent.hash;
+    throw e;
+  }
   for (let i = 0; i < 60; i++) {
     await new Promise((r) => setTimeout(r, 1500));
     const g = await server.getTransaction(sent.hash);
     if (g.status === "SUCCESS") return { hash: sent.hash, result: norm(scValToNative(g.returnValue)), ledger: g.ledger };
     if (g.status === "FAILED") {
-      const e = new Error("Transaction failed");
+      const f = await failureReason(sent.hash);
+      const e = new Error(`Transaction failed (${f.reason}). Tx ${sent.hash}`);
       e.hash = sent.hash;
+      e.code = f.code;
+      e.budget = f.budget;
       throw e;
     }
   }
-  throw new Error("Timed out waiting for " + sent.hash);
+  const e = new Error("Timed out waiting for tx " + sent.hash);
+  e.hash = sent.hash;
+  throw e;
+}
+
+/**
+ * Simulate, add +25% (at least +1,000,000) CPU instruction headroom, sign with the demo key,
+ * send, wait. Retries once with more headroom if the tx fails on a resource/instruction budget.
+ * Throws with {code} on contract guard rejection and {hash} when a tx was submitted.
+ */
+export async function sendWrite(kp, fn, args) {
+  try {
+    return await submitOnce(kp, fn, args, 1_000_000);
+  } catch (e) {
+    if (e.budget) return await submitOnce(kp, fn, args, 4_000_000);
+    throw e;
+  }
 }
 
 export const argsOpen = (trader, ticker, side, collateralStroops, lev, expectedPrice1e7, slipBps) => [

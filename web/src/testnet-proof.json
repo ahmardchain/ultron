@@ -8,8 +8,8 @@
     "stellar_cli": "30.0.1",
     "soroban_sdk": "30.0.0"
   },
-  "contract_id": "CAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GZMIM",
-  "wasm_hash": "8ca6415ce13d1e2add5d271ed0837e92200e77c6c9a1ec4fa0274a8238f02948",
+  "contract_id": "CC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDW23S",
+  "wasm_hash": "5909f0d4c8b0bf7760ec4ba81c406e61551d2c881702f3ef6094e25a08d45039",
   "collateral": {
     "asset": "XLM (native SAC)",
     "address": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
@@ -27,169 +27,202 @@
   "club_muxed_addresses": {
     "ARS": {
       "id": 1,
-      "w": "WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAAAEWN4",
+      "w": "WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAAAEIUE",
       "start_price": "362.35"
     },
     "LIV": {
       "id": 2,
-      "w": "WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAAAJH64",
+      "w": "WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAAAJZHE",
       "start_price": "129.33"
     },
     "MCI": {
       "id": 3,
-      "w": "WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAAANXP4",
+      "w": "WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAAANJWE",
       "start_price": "191.74"
     },
     "CHE": {
       "id": 4,
-      "w": "WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAAASEY4",
+      "w": "WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAAAS2BE",
       "start_price": "74.49"
     },
     "RMA": {
       "id": 5,
-      "w": "WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAAAWUJ4",
+      "w": "WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAAAWKQE",
       "start_price": "268.73"
     },
     "BAR": {
       "id": 6,
-      "w": "WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAAA3F24",
+      "w": "WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAAA33DE",
       "start_price": "297.98"
     },
     "BAY": {
       "id": 7,
-      "w": "WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAAA7VL4",
+      "w": "WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAAA7LSE",
       "start_price": "212.05"
     },
     "PSG": {
       "id": 8,
-      "w": "WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAABACU6",
+      "w": "WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAABA4NG",
       "start_price": "355.95"
     }
   },
   "transactions": [
     {
       "step": "upload wasm",
-      "hash": "2f79055a1e15b749bc7078e75667bf0e5db050efa9db33365e2fa9286187ce87",
+      "hash": "941297d1ca2754f2d76cd87bfd640e22d1dca836dc4a6cf2da09cb812b6f403e",
       "status": "SUCCESS"
     },
     {
       "step": "deploy ultron-market",
-      "hash": "0f111b6b467d172916ee47e9e3a03b20e6903f012956d780580978d37ebf27c7",
+      "hash": "dc3dd05e7705e5fb7d84717cb1728f8b80014a8e3957be09d483b28e650646d5",
       "status": "SUCCESS"
     },
     {
       "step": "initialize 8 clubs + Blend pool + 2 oracles",
-      "hash": "4c7b2a6b6e9064779bdcde2e21ba3bf1869ee858c994316ff6abf8fd48d503bc",
+      "hash": "fa8c6c82f59f4dff0569a14827017adb7a41beb7ba5cf1c61e48893ab8b9b77f",
+      "status": "SUCCESS"
+    },
+    {
+      "step": "fund_reserve 500 XLM house reserve from admin",
+      "hash": "89ffd740d28ba16bbcdadd6d6a89b5bb626c32502fea6e4e37fb76321772a68f",
       "status": "SUCCESS"
     },
     {
       "step": "1. open_position Long $ARS via $ARS W address, 100 XLM x5",
-      "hash": "c22aa99b12457c90d65ed276c1d424fb4a0f763833c73c8b2a327e0407c62451",
+      "hash": "5428e4b1a1dccccc4c847a06de3eca5a36d356090e5cc3d41089ed67809e0e08",
       "status": "SUCCESS",
       "position_id": 1,
-      "blend": "pool supply event: 1,000,000,000 stroops XLM -> 284,392,223 bTokens"
+      "blend": "pool supply event: 1,000,000,000 stroops XLM -> 284,200,788 bTokens"
     },
     {
       "step": "open_position Short $ARS via $ARS W address, 100 XLM x5 (counterparty)",
-      "hash": "f1ea18a4159629044d2dd20e129166d4dced77b805682af784f6c404466f7e8d",
+      "hash": "fb539320f8db59d31b16d45b2e263956c1a82686cbd7421081e2e9295ff1c354",
       "status": "SUCCESS",
       "position_id": 2,
-      "blend": "pool supply event: 1,000,000,000 stroops -> 284,389,915 bTokens"
+      "blend": "pool supply event: 1,000,000,000 stroops -> 284,200,706 bTokens"
     },
     {
       "step": "2a. guard PriceMoved (expected 300.00 vs 362.35, 0.5% tolerance)",
-      "hash": "5ffae9cd9cba45a69b602008b4ee8a04bbcacda97d09adf465ebe21a87203d86",
-      "status": "FAILED",
-      "error": "Contract #3 PriceMoved"
+      "hash": "e2a128ed2ab21a683faca831b5e7774691f0caae05f10595db43bc8eed302085",
+      "status": "FAILED"
     },
     {
       "step": "admin lowers $CHE max_oi to 100 XLM",
-      "hash": "cd31aa088108a74db8e72078994ffc984992374d65a30a5f2a2e24ca20573c85",
+      "hash": "98a23d4291b7d2d19c936dfed35559d6368b30aa0c18c1895b617f8dc7183d2b",
       "status": "SUCCESS"
     },
     {
       "step": "2b. guard ClubIsFull (100 XLM x5 = 500 XLM notional > 100 XLM cap)",
-      "hash": "99efbc54f4dc4dd60a71230d974bca7be66b1fe51a411ef59615a12a0a74f469",
-      "status": "FAILED",
-      "error": "Contract #4 ClubIsFull"
+      "hash": "3c84590f94080519904a1f273de29ed3aae911f10db2a33750750dbb66fdf4f3",
+      "status": "FAILED"
     },
     {
       "step": "admin restores $CHE max_oi",
-      "hash": "490cda4af615528af29d2eb8a4596beaa945f9224c3535a89403ddd69a48fb9a",
+      "hash": "09b873f1c4d99b0fee677aae3eb077498cc7026616e14116de06ee6963bf4ecb",
       "status": "SUCCESS"
     },
     {
-      "step": "3a. oracle A reports $MCI match 2026122001 as 2-0",
-      "hash": "611b064121e6adbc63869c5b3b4812a74bdbbdf9dc1452fd4d3b3c3b81f246f5",
-      "status": "SUCCESS",
-      "result": "Pending"
+      "step": "3a. oracle A reports $MCI demo conflict match 2026121803 as 2-0",
+      "hash": "b6d75851ce2a7ca0441604dbefec6a133f151450f41cced20afe5dbf63bfaa37",
+      "status": "SUCCESS"
     },
     {
       "step": "3b. oracle B reports same match as 1-0 -> conflict, $MCI paused",
-      "hash": "cbef5ea401932c6af3f698ef23442d52f35128e2a5eb576e980af64d8f9e83b1",
-      "status": "SUCCESS",
-      "result": "ConflictPaused (2); get_club(3).paused = true, price unchanged 191.74"
+      "hash": "78fd5bcb5064935fc040077f2caa32c0e9504622ca096b913b7e12eaf89462af",
+      "status": "SUCCESS"
     },
     {
       "step": "3c. stale oracle report (timestamp 8 days old)",
-      "hash": "e612f78afbd3e27aa25fba3726e72af25a71a0a6009aa4337f4b03b7ad1cc07b",
-      "status": "FAILED",
-      "error": "Contract #14 StaleReport"
+      "hash": "5a5e0ef75e07267abddf746ae37fd139eed50f5147d27dd6df2c2f798b41ae54",
+      "status": "FAILED"
     },
     {
-      "step": "3d. (superseded) open on paused $MCI",
-      "hash": "55cb3698fb065de10ed15ae137d303089d1ddf94df5b046ce5b29c40bf2dd554",
-      "status": "FAILED",
-      "error": "Contract #5 TradingPaused",
-      "note": "INVALID as TradingPaused proof: failed with storage footprint error because the borrowed template was a different club. Superseded by 3e."
+      "step": "admin pauses $LIV for the TradingPaused guard",
+      "hash": "1797db0d4f640ed1ead319dc73b655e3c92fb66b3a84971f4172f02dbb1509d0",
+      "status": "SUCCESS"
     },
     {
       "step": "3e. guard TradingPaused (admin paused $LIV, then open $LIV)",
-      "hash": "6c0d7aacaecac3ddc195c8b16f4db44d534756afc6b8feae7210bc1163615ae1",
-      "status": "FAILED",
-      "error": "Contract #5 TradingPaused",
-      "admin_pause_tx": "cfbc695efe84e4e9ec67bdb6106996e976a36e9696165a9a257677671b07c0e9",
-      "admin_unpause_after": "da671eba800be60587ef078815caa903270b5f39c2021f499f1465fde371cc55",
-      "earlier_admin_pause": "7f6d175cde777b54d9173b1c1455c3e115274778e715d71e224ec7383a52b56e"
+      "hash": "3ed6733d51a5dfb76903853b0a7463917e1b57070c0085b03ab0cd1c7a58b986",
+      "status": "FAILED"
     },
     {
-      "step": "4a. oracle A reports $ARS match 2026122101 as 3-1",
-      "hash": "ed6f726d16e1c6e0097188d1501e3591a186970bf574c3d4bad3a737ff4a9a08",
-      "status": "SUCCESS",
-      "result": "Pending"
+      "step": "admin unpauses $LIV",
+      "hash": "985dd0fc85778a4021fafb799f24dbdf75ef57c408b5afd8f0ca63abb6fff1a2",
+      "status": "SUCCESS"
     },
     {
-      "step": "4b. oracle B reports $ARS match 2026122101 as 3-1 -> settled",
-      "hash": "99cab37aa67196f2662e5c99093065ebe521ad8c7d08f530f7d12965cb3952bc",
-      "status": "SUCCESS",
-      "result": "Settled; $ARS 362.35 -> 380.4675 (+5%)"
+      "step": "4a. oracle-sync: oracle A reports real ESPN event 401879204, $ARS 3-2 Manchester United (20 Dec 2026)",
+      "hash": "06d37f6088ee304e6e2240d09dfed76960beef6601a32c7217d913226c1cedb7",
+      "status": "SUCCESS"
     },
     {
-      "step": "5a. close_position short #2",
-      "hash": "54e6bdfe87ecf0d761a52af3570ff2e3711a6b660663564029e1e49f9908009e",
-      "status": "SUCCESS",
-      "blend": "withdraw event 1,000,004,057 stroops (yield +4,057)",
-      "pnl": "-25 XLM",
-      "payout": "75.0004057 XLM"
+      "step": "4b. oracle-sync: oracle B reports the same -> settled, $ARS 362.35 -> 376.844 (+4%)",
+      "hash": "38a23457256235221e7b08b03da88d57fb5469fb7b77fbe84643a6f7b2a451a0",
+      "status": "SUCCESS"
     },
     {
-      "step": "5b. close_position long #1",
-      "hash": "f65a0ff38e56701c83b8c9059f876fdaf22e6c493954c12f496796a0b5ec7ded",
+      "step": "4c. oracle-sync: oracle A reports real ESPN event 401879200, $LIV 2-1 Tottenham (19 Dec 2026)",
+      "hash": "680b640991b0e0cc57c114b7da47ffd7d5a06ad5030c78260724cb21b58345ca",
+      "status": "SUCCESS"
+    },
+    {
+      "step": "4d. oracle-sync: oracle B reports the same -> settled, $LIV",
+      "hash": "b2cb4d213c6639805e7798d798c3e75210b8455d3031820f303f2743127d1d63",
+      "status": "SUCCESS"
+    },
+    {
+      "step": "5a. close_position long #1 FIRST (winner), Blend withdraw + yield + full profit from house reserve",
+      "hash": "ed5885f858485fda536190ae5f1e529960a85cfac0f0c65f8491cb0bd3013aa9",
       "status": "SUCCESS",
-      "blend": "withdraw event 1,000,012,462 stroops (yield +12,462)",
-      "pnl": "+25 XLM",
-      "payout": "125.0012462 XLM"
+      "pnl_stroops": "200000000",
+      "payout_stroops": "1200008362"
+    },
+    {
+      "step": "5b. close_position short #2 (loser), Blend withdraw + yield",
+      "hash": "3c7f70bc5832de48011ee8554adc25c61da9b7e25a1c3b2b5a23eb4b42f209e3",
+      "status": "SUCCESS",
+      "pnl_stroops": "-200000000",
+      "payout_stroops": "800008362"
     }
   ],
   "after_close": {
     "blend_market_supply_position": "empty",
-    "house_pnl": "0"
+    "house_pnl": "200000000",
+    "house_reserve": "4800000000"
   },
-  "unit_tests": "cargo test: 13 passed (8-club init, W routing for ids 1..8, foreign/no-id/id-9 muxed rejection, Blend supply+withdraw, Blend yield, PriceMoved, ClubIsFull, TradingPaused, MaxClubsReached, dual-oracle settle + PnL, conflict pause, stale/future/unknown oracle, profit cap)",
+  "unit_tests": "cargo test: 19 passed",
   "notes": [
-    "MaxClubsReached (#6) is covered by unit test; with exactly 8 clubs a live trigger needs one trader holding 8 open positions.",
+    "MaxClubsReached (#6) counts distinct clubs with open positions; with 8 listed clubs it cannot trigger live and is covered by unit test guard_max_clubs_counts_distinct_clubs.",
     "A conflicting oracle report returns ConflictPaused instead of raising an error, because a contract error rolls back the pause it writes.",
-    "Guard rejections revert, so they were submitted with resources borrowed from a succeeding call (scripts/submit_always.py) to land on-chain as FAILED transactions."
+    "Guard rejections revert, so they were submitted with resources borrowed from a succeeding call to land on-chain as FAILED transactions.",
+    "Both demo oracle keys are controlled by the team and read finished scores from ESPN."
   ],
-  "current_state_note": "$LIV unpaused again after the test. $MCI stays paused from the oracle conflict (admin can unpause with set_paused)."
+  "current_state_note": "$LIV unpaused again after the test. $MCI stays paused from the oracle conflict (admin can unpause with set_paused).",
+  "espn_settlements": [
+    {
+      "club": "ARS",
+      "club_id": 1,
+      "espn_event_id": 401879204,
+      "fixture": "Arsenal vs Manchester United",
+      "score": "3-2",
+      "kickoff_utc": "2026-12-20T16:30:00Z",
+      "settled_by": "scripts/oracle-sync.mjs --submit"
+    },
+    {
+      "club": "LIV",
+      "club_id": 2,
+      "espn_event_id": 401879200,
+      "fixture": "Liverpool vs Tottenham Hotspur",
+      "score": "2-1",
+      "kickoff_utc": "2026-12-19T17:30:00Z",
+      "settled_by": "scripts/oracle-sync.mjs --submit"
+    }
+  ],
+  "contract_changes": [
+    "extend_ttl on instance+code and touched persistent entries (threshold ~15.5 days, extend to ~31 days)",
+    "oracle records keyed by (match_id, club_id)",
+    "fund_reserve/withdraw_reserve house reserve so a winner closing first is paid in full",
+    "MaxClubsReached counts distinct clubs"
+  ]
 }

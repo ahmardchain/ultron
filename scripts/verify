@@ -87,8 +87,38 @@ echo "$MCI" | jq -e '.paused==true' >/dev/null && ok "\$MCI paused after oracle 
 
 SE=$(jq -r '.transactions[]|select(.step|startswith("4b."))|.hash' $PROOF)
 events "$SE" | grep -q "match_settled club=1" && ok "dual-oracle settlement recorded ($SE): $(events "$SE" | grep match_settled)" || bad "no settlement"
-S=$(view get_settlement --match_id 2026122101)
-echo "$S" | jq -e '.old_price=="3623500000" and .new_price=="3804675000"' >/dev/null && ok "settlement stored: \$ARS 362.35 -> 380.4675" || bad "settlement $S"
+S=$(view get_settlement --match_id 401879204 --club_id 1)
+echo "$S" | jq -e '.old_price=="3623500000" and .new_price=="3768440000" and .goals_for==3 and .goals_against==2' >/dev/null && ok "real ESPN settlement stored: event 401879204 \$ARS 3-2 Man United, 362.35 -> 376.844 (+4%)" || bad "settlement $S"
+SL=$(view get_settlement --match_id 401879200 --club_id 2)
+echo "$SL" | jq -e '.goals_for==2 and .goals_against==1 and .club_id==2' >/dev/null && ok "real ESPN settlement stored: event 401879200 \$LIV 2-1 Tottenham" || bad "LIV settlement $SL"
+
+# Winner closed first: the long (5a) closed before the short (5b) and still got its full +20 XLM.
+LA=$(jq -r '.transactions[]|select(.step|startswith("5a."))|.hash' $PROOF)
+LB=$(jq -r '.transactions[]|select(.step|startswith("5b."))|.hash' $PROOF)
+TA=$(curl -s "https://horizon-testnet.stellar.org/transactions/$LA" | jq -r .created_at)
+TB=$(curl -s "https://horizon-testnet.stellar.org/transactions/$LB" | jq -r .created_at)
+EA=$(events "$LA" | grep position_closed)
+if [[ "$TA" < "$TB" ]] && echo "$EA" | grep -q "pnl=200000000" && echo "$EA" | grep -q "position_id=1"; then ok "winner closed first ($TA < $TB) and was paid full profit: $EA"; else bad "winner-closes-first: $TA $TB $EA"; fi
+CFG=$(view get_config)
+echo "$CFG" | jq -e '(.house_reserve|tonumber) > 0' >/dev/null && ok "house reserve funded: reserve=$(echo "$CFG" | jq -r .house_reserve) house_pnl=$(echo "$CFG" | jq -r .house_pnl) stroops" || bad "house reserve $CFG"
+
+# TTL: instance and all 8 club entries must stay live for more than 14 days (~17,280 ledgers/day).
+L=$(curl -s -X POST https://soroban-testnet.stellar.org -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getLatestLedger"}' | jq -r .result.sequence)
+ttl_of(){ R=$(curl -s -X POST https://soroban-testnet.stellar.org -H 'content-type: application/json' -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getLedgerEntries\",\"params\":{\"keys\":[\"$1\"]}}" | jq -r '.result.entries[0].liveUntilLedgerSeq // 0'); echo $((R - L)); }
+KI=$(stellar xdr encode --type LedgerKey <<EOF
+{"contract_data":{"contract":"$C","key":"ledger_key_contract_instance","durability":"persistent"}}
+EOF
+)
+MIN=999999999
+TI=$(ttl_of "$KI"); [ "$TI" -lt "$MIN" ] && MIN=$TI
+for n in 1 2 3 4 5 6 7 8; do
+  KC=$(stellar xdr encode --type LedgerKey <<EOF
+{"contract_data":{"contract":"$C","key":{"vec":[{"symbol":"Club"},{"u32":$n}]},"durability":"persistent"}}
+EOF
+)
+  T=$(ttl_of "$KC"); [ "$T" -lt "$MIN" ] && MIN=$T
+done
+[ "$MIN" -gt $((14 * 17280)) ] && ok "storage TTL: instance + 8 clubs live for at least $MIN ledgers (~$((MIN / 17280)) days) > 14 days" || bad "storage TTL too short: $MIN ledgers"
 
 echo; echo "$pass passed, $fail failed"
 [ $fail -eq 0 ]

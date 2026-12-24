@@ -5,6 +5,7 @@
 //   node scripts/oracle-sync.mjs                 # dry run (default): print real results + the oracle calls, submit nothing
 //   node scripts/oracle-sync.mjs --days 7        # look back N days (default 7)
 //   node scripts/oracle-sync.mjs --club ARS      # one club only
+//   node scripts/oracle-sync.mjs --match 401879204  # one ESPN event only
 //   node scripts/oracle-sync.mjs --submit        # submit as oracle A and oracle B (needs keys, see below)
 //
 // Keys for --submit (never commit them): ORACLE_A_SECRET / ORACLE_B_SECRET env vars, or
@@ -32,6 +33,7 @@ if (flag("--help") || flag("-h")) {
 const submit = flag("--submit");
 const days = Number(opt("--days", "7"));
 const only = opt("--club", "").toUpperCase();
+const matchOnly = opt("--match", ""); // ESPN event id: settle just this match
 
 const data = await loadFixtures();
 if (Object.keys(data.errors || {}).length) console.error("ESPN warnings:", data.errors);
@@ -43,6 +45,7 @@ for (const club of CLUBS) {
   if (!c) { console.error(`no ESPN data for ${club.code}`); continue; }
   for (const m of c.results) {
     if (m.ko < since) continue;
+    if (matchOnly && String(m.id) !== matchOnly) continue;
     rows.push({ club: club.code, clubId: CLUB_ID[club.code], matchId: m.id, date: m.kickoffIso, comp: m.competition,
       fixture: `${club.name} ${m.home ? "vs" : "at"} ${m.oppFull}`, score: `${m.gf}-${m.ga}`, gf: m.gf, ga: m.ga, res: m.res,
       pens: m.pens ? ` (pens ${m.shootout ? m.shootout.join("-") : ""})` : "", status: m.statusDetail });
@@ -67,12 +70,12 @@ const require = createRequire(path.join(ROOT, "web/package.json"));
 let sdk = null;
 try { sdk = require("@stellar/stellar-sdk"); } catch { console.log("\n(@stellar/stellar-sdk not installed: run `cd web && npm ci` to check on-chain state)"); }
 
-async function view(server, fn, matchId) {
+async function view(server, fn, matchId, clubId) {
   const { Address, Contract, Keypair, Networks, TransactionBuilder, nativeToScVal, scValToNative, rpc } = sdk;
   const src = proof.accounts.admin;
   const acct = await server.getAccount(src);
   const tx = new TransactionBuilder(acct, { fee: "1000000", networkPassphrase: Networks.TESTNET })
-    .addOperation(new Contract(CONTRACT).call(fn, nativeToScVal(BigInt(matchId), { type: "u64" }))).setTimeout(60).build();
+    .addOperation(new Contract(CONTRACT).call(fn, nativeToScVal(BigInt(matchId), { type: "u64" }), nativeToScVal(Number(clubId), { type: "u32" }))).setTimeout(60).build();
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) return null;
   return scValToNative(sim.result.retval);
@@ -83,8 +86,8 @@ if (sdk && finals.length) {
   console.log("\nOn-chain state:");
   for (const r of finals) {
     try {
-      const s = await view(server, "get_settlement", r.matchId);
-      const p = s ? null : await view(server, "get_pending", r.matchId);
+      const s = await view(server, "get_settlement", r.matchId, r.clubId);
+      const p = s ? null : await view(server, "get_pending", r.matchId, r.clubId);
       r.settled = !!s;
       console.log(`  ${r.matchId} $${r.club} ${r.score}: ${s ? `settled ${s.goals_for}-${s.goals_against}` : p ? "one oracle report pending" : "not reported"}`);
     } catch (e) { console.log(`  ${r.matchId}: chain read failed (${e.message})`); }

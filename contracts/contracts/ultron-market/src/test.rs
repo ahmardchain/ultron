@@ -266,24 +266,24 @@ fn guard_trading_paused() {
 }
 
 #[test]
-fn guard_max_clubs_reached() {
+fn guard_max_clubs_counts_distinct_clubs() {
     let f = setup();
     let t = trader(&f, 10_000 * XLM);
-    // 8 open positions, all on ARS
+    // Many open positions in the same club count as ONE club.
     let ars = w(&f.env, &f.id, 1);
-    for _ in 0..8 {
+    for _ in 0..9 {
         f.c.open_position(&t, &ars, &Side::Long, &(10 * XLM), &1, &ARS, &50);
     }
-    // another on ARS is fine (already in that club)
-    let extra = f.c.open_position(&t, &ars, &Side::Long, &(10 * XLM), &1, &ARS, &50);
-    f.c.close_position(&t, &extra);
-    // a 9th position in a new club... trader has 8 open positions, none on LIV
-    let liv = w(&f.env, &f.id, 2);
-    let liv_price = f.c.get_club(&2).price;
-    assert_eq!(
-        f.c.try_open_position(&t, &liv, &Side::Long, &(10 * XLM), &1, &liv_price, &50),
-        Err(Ok(Error::MaxClubsReached))
-    );
+    // Opening every other listed club succeeds: 8 distinct clubs is the maximum possible.
+    for id in 2..=8u64 {
+        let m = w(&f.env, &f.id, id);
+        let price = f.c.get_club(&(id as u32)).price;
+        f.c.open_position(&t, &m, &Side::Short, &(10 * XLM), &1, &price, &50);
+    }
+    assert_eq!(f.c.get_trader_positions(&t).len(), 16);
+    // Adding again to a club already held still succeeds.
+    f.c.open_position(&t, &ars, &Side::Short, &(10 * XLM), &1, &ARS, &50);
+    assert_eq!(MAX_CLUBS_PER_TRADER, NUM_CLUBS, "cap equals the number of listed clubs");
 }
 
 #[test]
@@ -300,12 +300,12 @@ fn oracle_dual_source_settles_and_moves_price() {
     // same oracle twice
     assert_eq!(f.c.try_submit_match_result(&f.oracle_a, &101, &1, &3, &1, &now), Err(Ok(Error::DuplicateReport)));
     assert_eq!(f.c.submit_match_result(&f.oracle_b, &101, &1, &3, &1, &now), OracleOutcome::Settled);
-    let s = f.c.get_settlement(&101).unwrap();
+    let s = f.c.get_settlement(&101, &1).unwrap();
     // 3-1 win: +4% +1% = +5%
     assert_eq!(s.old_price, ARS);
     assert_eq!(s.new_price, ARS * 10_500 / 10_000);
     assert_eq!(f.c.get_club(&1).price, s.new_price);
-    assert_eq!(f.c.get_settlement(&101).unwrap(), s);
+    assert_eq!(f.c.get_settlement(&101, &1).unwrap(), s);
     // duplicate match
     assert_eq!(f.c.try_submit_match_result(&f.oracle_a, &101, &1, &3, &1, &now), Err(Ok(Error::DuplicateMatch)));
 
@@ -358,4 +358,138 @@ fn profit_is_capped_by_house_funds() {
     let r = f.c.close_position(&t, &long);
     assert_eq!(r.pnl, 0, "no counterparty losses yet, profit capped");
     assert_eq!(r.payout, 100 * XLM);
+}
+
+#[test]
+fn winner_closing_first_gets_full_profit_from_house_reserve() {
+    let f = setup();
+    let now = f.env.ledger().timestamp();
+    let admin_fund = trader(&f, 1000 * XLM);
+    assert_eq!(f.c.fund_reserve(&admin_fund, &(500 * XLM)), 500 * XLM);
+    assert_eq!(f.c.get_config().house_reserve, 500 * XLM);
+
+    let long_t = trader(&f, 1000 * XLM);
+    let short_t = trader(&f, 1000 * XLM);
+    let ars = w(&f.env, &f.id, 1);
+    let long = f.c.open_position(&long_t, &ars, &Side::Long, &(100 * XLM), &5, &ARS, &50);
+    let short = f.c.open_position(&short_t, &ars, &Side::Short, &(100 * XLM), &5, &ARS, &50);
+    // 3-2 win: +4% +1% per extra goal = +4%
+    assert_eq!(f.c.submit_match_result(&f.oracle_a, &401, &1, &3, &2, &now), OracleOutcome::Pending);
+    assert_eq!(f.c.submit_match_result(&f.oracle_b, &401, &1, &3, &2, &now), OracleOutcome::Settled);
+
+    // Winner closes FIRST, while the losing short is still open.
+    let rl = f.c.close_position(&long_t, &long);
+    assert_eq!(rl.pnl, 20 * XLM, "winner paid full profit before loser closed");
+    assert_eq!(rl.payout, 100 * XLM + 20 * XLM);
+    assert_eq!(bal(&f, &long_t), 1020 * XLM);
+    let cfg = f.c.get_config();
+    assert_eq!(cfg.house_reserve, 480 * XLM, "profit advanced from the reserve");
+    assert_eq!(cfg.house_pnl, 0);
+
+    let rs = f.c.close_position(&short_t, &short);
+    assert_eq!(rs.pnl, -20 * XLM);
+    assert_eq!(bal(&f, &short_t), 980 * XLM);
+    let cfg = f.c.get_config();
+    assert_eq!(cfg.house_reserve + cfg.house_pnl, 500 * XLM, "loser's loss refills house funds");
+}
+
+#[test]
+fn winner_closing_first_without_reserve_is_still_capped() {
+    let f = setup();
+    let now = f.env.ledger().timestamp();
+    let long_t = trader(&f, 1000 * XLM);
+    let short_t = trader(&f, 1000 * XLM);
+    let ars = w(&f.env, &f.id, 1);
+    let long = f.c.open_position(&long_t, &ars, &Side::Long, &(100 * XLM), &5, &ARS, &50);
+    let short = f.c.open_position(&short_t, &ars, &Side::Short, &(100 * XLM), &5, &ARS, &50);
+    f.c.submit_match_result(&f.oracle_a, &402, &1, &3, &2, &now);
+    f.c.submit_match_result(&f.oracle_b, &402, &1, &3, &2, &now);
+    assert_eq!(f.c.close_position(&long_t, &long).pnl, 0);
+    assert_eq!(f.c.close_position(&short_t, &short).pnl, -20 * XLM);
+}
+
+#[test]
+fn reserve_funding_and_admin_withdraw() {
+    let f = setup();
+    let a = trader(&f, 1000 * XLM);
+    assert_eq!(f.c.try_fund_reserve(&a, &0), Err(Ok(Error::InvalidAmount)));
+    f.c.fund_reserve(&a, &(100 * XLM));
+    assert_eq!(bal(&f, &a), 900 * XLM);
+    let to = Address::generate(&f.env);
+    assert_eq!(f.c.try_withdraw_reserve(&to, &(200 * XLM)), Err(Ok(Error::InsufficientReserve)));
+    assert_eq!(f.c.withdraw_reserve(&to, &(40 * XLM)), 60 * XLM);
+    assert_eq!(bal(&f, &to), 40 * XLM);
+}
+
+#[test]
+fn shared_espn_event_settles_both_clubs_separately() {
+    let f = setup();
+    let now = f.env.ledger().timestamp();
+    let event = 740_001u64; // one ESPN event id, MCI (home) vs CHE (away)
+    // MCI wins 2-1
+    assert_eq!(f.c.submit_match_result(&f.oracle_a, &event, &3, &2, &1, &now), OracleOutcome::Pending);
+    // CHE's first report for the same event is its own pending record, not a conflict with MCI.
+    assert_eq!(f.c.submit_match_result(&f.oracle_a, &event, &4, &1, &2, &now), OracleOutcome::Pending);
+    assert_eq!(f.c.submit_match_result(&f.oracle_b, &event, &3, &2, &1, &now), OracleOutcome::Settled);
+    assert_eq!(f.c.submit_match_result(&f.oracle_b, &event, &4, &1, &2, &now), OracleOutcome::Settled);
+    assert!(!f.c.get_club(&3).paused && !f.c.get_club(&4).paused);
+    let mci = f.c.get_settlement(&event, &3).unwrap();
+    let che = f.c.get_settlement(&event, &4).unwrap();
+    assert_eq!((mci.goals_for, mci.goals_against), (2, 1));
+    assert_eq!((che.goals_for, che.goals_against), (1, 2));
+    assert_eq!(mci.new_price, 1_917_400_000i128 * 10_400 / 10_000);
+    assert_eq!(che.new_price, 744_900_000i128 * 9_600 / 10_000);
+    // duplicate per club
+    assert_eq!(f.c.try_submit_match_result(&f.oracle_a, &event, &3, &2, &1, &now), Err(Ok(Error::DuplicateMatch)));
+    assert!(f.c.get_pending(&event, &3).is_none());
+}
+
+#[test]
+fn conflict_on_one_club_does_not_block_the_other_club_in_the_same_event() {
+    let f = setup();
+    let now = f.env.ledger().timestamp();
+    let event = 740_002u64;
+    assert_eq!(f.c.submit_match_result(&f.oracle_a, &event, &3, &2, &1, &now), OracleOutcome::Pending);
+    assert_eq!(f.c.submit_match_result(&f.oracle_b, &event, &3, &0, &1, &now), OracleOutcome::ConflictPaused);
+    assert!(f.c.get_club(&3).paused);
+    assert!(f.c.get_conflict(&event, &3).is_some());
+    assert!(f.c.get_conflict(&event, &4).is_none());
+    assert_eq!(f.c.submit_match_result(&f.oracle_a, &event, &4, &1, &2, &now), OracleOutcome::Pending);
+    assert_eq!(f.c.submit_match_result(&f.oracle_b, &event, &4, &1, &2, &now), OracleOutcome::Settled);
+    assert!(!f.c.get_club(&4).paused);
+}
+
+#[test]
+fn writes_extend_storage_ttl_beyond_thirty_days() {
+    use soroban_sdk::testutils::storage::{Instance as _, Persistent as _};
+    let f = setup();
+    let day = 17_280u32;
+    let inst = f.env.as_contract(&f.id, || f.env.storage().instance().get_ttl());
+    assert!(inst >= 30 * day, "instance ttl {inst}");
+    for id in 1..=8u32 {
+        let ttl = f.env.as_contract(&f.id, || f.env.storage().persistent().get_ttl(&DataKey::Club(id)));
+        assert!(ttl >= 30 * day, "club {id} ttl {ttl}");
+    }
+    let t = trader(&f, 1000 * XLM);
+    let ars = w(&f.env, &f.id, 1);
+    let pid = f.c.open_position(&t, &ars, &Side::Long, &(10 * XLM), &1, &ARS, &50);
+    let now = f.env.ledger().timestamp();
+    f.c.submit_match_result(&f.oracle_a, &501, &1, &1, &0, &now);
+    let pttl = f.env.as_contract(&f.id, || f.env.storage().persistent().get_ttl(&DataKey::Position(pid)));
+    let tttl = f.env.as_contract(&f.id, || f.env.storage().persistent().get_ttl(&DataKey::TraderPositions(t.clone())));
+    let pend = f.env.as_contract(&f.id, || f.env.storage().persistent().get_ttl(&DataKey::Pending(501, 1)));
+    assert!(pttl >= 30 * day && tttl >= 30 * day && pend >= 30 * day, "{pttl} {tttl} {pend}");
+    f.c.submit_match_result(&f.oracle_b, &501, &1, &1, &0, &now);
+    let st = f.env.as_contract(&f.id, || f.env.storage().persistent().get_ttl(&DataKey::Settled(501, 1)));
+    assert!(st >= 30 * day, "settled ttl {st}");
+    f.c.close_position(&t, &pid);
+
+    // Let ~20 days pass, then a write bumps everything touched back above 30 days.
+    f.env.ledger().with_mut(|l| l.sequence_number += 20 * day);
+    let before = f.env.as_contract(&f.id, || f.env.storage().persistent().get_ttl(&DataKey::Club(2)));
+    assert!(before < 14 * day, "club 2 ttl decayed to {before}");
+    f.c.set_paused(&2, &false);
+    let after = f.env.as_contract(&f.id, || f.env.storage().persistent().get_ttl(&DataKey::Club(2)));
+    let inst2 = f.env.as_contract(&f.id, || f.env.storage().instance().get_ttl());
+    assert!(after >= 30 * day && inst2 >= 30 * day, "{after} {inst2}");
 }

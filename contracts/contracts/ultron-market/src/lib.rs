@@ -5,8 +5,13 @@
 //!   the market contract's C-address + mux id 1..8. `open_position` routes by that id.
 //! - Trader collateral (XLM SAC, Friendbot-fundable) is supplied to the live Blend
 //!   testnet pool while the position is open, and withdrawn (with accrued interest) on close.
-//! - Club prices move only through the dual-source match oracle guard: two independent
-//!   oracles must report the same final score; a conflict pauses the club.
+//! - Club prices move only through the dual-source match oracle guard: two separate
+//!   oracle keys must report the same final score; a conflict pauses the club.
+//! - Oracle records are keyed by (match_id, club_id), so one ESPN event shared by two
+//!   listed clubs (e.g. MCI vs CHE) settles each club separately.
+//! - Winning positions are paid in full on close from net trader losses (house_pnl) plus
+//!   the admin-funded house reserve, so a winner who closes before the loser is still paid.
+//! - Every write extends the TTL of the instance, code and touched persistent entries.
 
 use soroban_sdk::{
     auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
@@ -43,6 +48,10 @@ pub const BLEND_WITHDRAW: u32 = 1;
 pub const MAX_REPORT_AGE: u64 = 7 * 24 * 3600;
 /// Reports dated more than this far in the future are rejected.
 pub const MAX_FUTURE_SKEW: u64 = 300;
+/// TTL policy: extend an entry to TTL_EXTEND_TO ledgers once its TTL is below
+/// TTL_THRESHOLD. ~17,280 ledgers/day, so 535,680 is ~31 days and 267,840 ~15.5 days.
+pub const TTL_THRESHOLD: u32 = 267_840;
+pub const TTL_EXTEND_TO: u32 = 535_680;
 
 // ---------------------------------------------------------------- Blend pool interface
 #[contracttype]
@@ -133,7 +142,7 @@ pub enum Error {
     ClubIsFull = 4,
     /// Club or whole market is paused.
     TradingPaused = 5,
-    /// Trader already holds open positions in 8 clubs.
+    /// Trader already holds open positions in 8 distinct clubs.
     MaxClubsReached = 6,
     /// Muxed address does not belong to this contract or carries no club id.
     InvalidClubAddress = 7,
@@ -149,6 +158,8 @@ pub enum Error {
     ConflictingScore = 17,
     InvalidScore = 18,
     SameOracleTwice = 19,
+    /// House reserve would go negative.
+    InsufficientReserve = 20,
 }
 
 #[contracttype]
@@ -238,8 +249,11 @@ pub struct Config {
     pub oracle_b: Address,
     pub paused: bool,
     pub next_position_id: u64,
-    /// Net trader losses kept by the market; caps profit payouts.
+    /// Net trader losses kept by the market; pays winning positions.
     pub house_pnl: i128,
+    /// Admin-funded reserve that also pays winning positions (covers winners who
+    /// close before the losing side has closed).
+    pub house_reserve: i128,
 }
 
 #[contracttype]
@@ -249,9 +263,10 @@ pub enum DataKey {
     Club(u32),
     Position(u64),
     TraderPositions(Address),
-    Pending(u64),
-    Settled(u64),
-    Conflict(u64),
+    /// Oracle records keyed by (match_id, club_id).
+    Pending(u64, u32),
+    Settled(u64, u32),
+    Conflict(u64, u32),
 }
 
 // ---------------------------------------------------------------- events
@@ -307,6 +322,14 @@ pub struct OracleConflict {
 }
 
 #[contractevent]
+pub struct ReserveFunded {
+    #[topic]
+    pub from: Address,
+    pub amount: i128,
+    pub house_reserve: i128,
+}
+
+#[contractevent]
 pub struct ReportAccepted {
     #[topic]
     pub club_id: u32,
@@ -316,6 +339,18 @@ pub struct ReportAccepted {
 }
 
 // ---------------------------------------------------------------- helpers
+/// Extend the contract instance and code TTL (also covers Config, stored in the instance).
+fn bump_instance(env: &Env) {
+    env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+}
+
+/// Extend a persistent entry's TTL if it exists.
+fn bump(env: &Env, key: &DataKey) {
+    if env.storage().persistent().has(key) {
+        env.storage().persistent().extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    }
+}
+
 fn config(env: &Env) -> Result<Config, Error> {
     env.storage()
         .instance()
@@ -417,9 +452,47 @@ impl UltronMarket {
                 paused: false,
                 next_position_id: 1,
                 house_pnl: 0,
+                house_reserve: 0,
             },
         );
+        bump_instance(&env);
+        for i in 1..=NUM_CLUBS {
+            bump(&env, &DataKey::Club(i));
+        }
         Ok(())
+    }
+
+    /// Adds XLM to the house reserve, which pays winning positions on close.
+    /// Anyone may fund it; the funds stay in the market.
+    pub fn fund_reserve(env: Env, from: Address, amount: i128) -> Result<i128, Error> {
+        from.require_auth();
+        let mut cfg = config(&env)?;
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        token::Client::new(&env, &cfg.collateral).transfer(&from, env.current_contract_address(), &amount);
+        cfg.house_reserve += amount;
+        save_config(&env, &cfg);
+        bump_instance(&env);
+        ReserveFunded { from, amount, house_reserve: cfg.house_reserve }.publish(&env);
+        Ok(cfg.house_reserve)
+    }
+
+    /// Admin withdraws unused house reserve.
+    pub fn withdraw_reserve(env: Env, to: Address, amount: i128) -> Result<i128, Error> {
+        let mut cfg = config(&env)?;
+        cfg.admin.require_auth();
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        if amount > cfg.house_reserve {
+            return Err(Error::InsufficientReserve);
+        }
+        token::Client::new(&env, &cfg.collateral).transfer(&env.current_contract_address(), &to, &amount);
+        cfg.house_reserve -= amount;
+        save_config(&env, &cfg);
+        bump_instance(&env);
+        Ok(cfg.house_reserve)
     }
 
     /// Opens a Long or Short on the club named by the muxed W... address id (1..8).
@@ -466,20 +539,19 @@ impl UltronMarket {
         if c.open_interest + notional > c.max_oi {
             return Err(Error::ClubIsFull);
         }
-        // Guard 4: MaxClubsReached (open positions in 8 distinct clubs, opening a 9th club)
+        // Guard 4: MaxClubsReached counts DISTINCT clubs with open positions, so any
+        // number of extra positions in a club the trader is already in is allowed.
+        // There are 8 clubs, so this guard cannot trigger while all 8 are listed; it is
+        // a cap for a future market with more than 8 clubs.
         let ids = trader_positions(&env, &trader);
-        let mut open_count = 0u32;
-        let mut already_in_club = false;
+        let mut distinct: Vec<u32> = Vec::new(&env);
         for pid in ids.iter() {
             let p: Position = env.storage().persistent().get(&DataKey::Position(pid)).unwrap();
-            if p.open {
-                open_count += 1;
-                if p.club_id == club_id {
-                    already_in_club = true;
-                }
+            if p.open && !distinct.contains(p.club_id) {
+                distinct.push_back(p.club_id);
             }
         }
-        if !already_in_club && open_count >= MAX_CLUBS_PER_TRADER {
+        if !distinct.contains(club_id) && distinct.len() >= MAX_CLUBS_PER_TRADER {
             return Err(Error::MaxClubsReached);
         }
 
@@ -531,6 +603,11 @@ impl UltronMarket {
 
         c.open_interest += notional;
         save_club(&env, &c);
+
+        bump_instance(&env);
+        bump(&env, &DataKey::Club(club_id));
+        bump(&env, &DataKey::Position(id));
+        bump(&env, &DataKey::TraderPositions(trader.clone()));
 
         PositionOpened {
             trader,
@@ -591,12 +668,15 @@ impl UltronMarket {
         if pnl < -p.collateral {
             pnl = -p.collateral;
         }
-        // Profit is paid only from what the contract actually holds beyond this
-        // margin, and only from net trader losses (house_pnl).
+        // Profit is paid from net trader losses (house_pnl) plus the house reserve,
+        // and never more than the contract holds beyond this margin. A winner who
+        // closes before the losing side is paid from the reserve; the loser's loss
+        // later refills house_pnl (and the reserve first, if it was drawn down).
         if pnl > 0 {
             let mut cap = tok.balance(&me) - withdrawn;
-            if cfg.house_pnl < cap {
-                cap = cfg.house_pnl;
+            let funds = cfg.house_pnl + cfg.house_reserve;
+            if funds < cap {
+                cap = funds;
             }
             if cap < 0 {
                 cap = 0;
@@ -604,12 +684,20 @@ impl UltronMarket {
             if pnl > cap {
                 pnl = cap;
             }
+            if pnl > cfg.house_pnl {
+                let from_reserve = pnl - cfg.house_pnl.max(0);
+                cfg.house_reserve -= from_reserve;
+                cfg.house_pnl = 0;
+            } else {
+                cfg.house_pnl -= pnl;
+            }
+        } else {
+            cfg.house_pnl -= pnl;
         }
         let payout = withdrawn + pnl;
         if payout > 0 {
             tok.transfer(&me, &trader, &payout);
         }
-        cfg.house_pnl -= pnl;
         save_config(&env, &cfg);
 
         p.open = false;
@@ -619,6 +707,11 @@ impl UltronMarket {
             c.open_interest = 0;
         }
         save_club(&env, &c);
+
+        bump_instance(&env);
+        bump(&env, &DataKey::Position(position_id));
+        bump(&env, &DataKey::Club(p.club_id));
+        bump(&env, &DataKey::TraderPositions(trader.clone()));
 
         PositionClosed {
             trader,
@@ -665,10 +758,13 @@ impl UltronMarket {
         if timestamp > now + MAX_FUTURE_SKEW || now > timestamp + MAX_REPORT_AGE {
             return Err(Error::StaleReport);
         }
-        if env.storage().persistent().has(&DataKey::Settled(match_id)) {
+        let settled_key = DataKey::Settled(match_id, club_id);
+        let conflict_key = DataKey::Conflict(match_id, club_id);
+        let pending_key = DataKey::Pending(match_id, club_id);
+        if env.storage().persistent().has(&settled_key) {
             return Err(Error::DuplicateMatch);
         }
-        if env.storage().persistent().has(&DataKey::Conflict(match_id)) {
+        if env.storage().persistent().has(&conflict_key) {
             return Err(Error::ConflictingScore);
         }
 
@@ -679,10 +775,13 @@ impl UltronMarket {
             goals_against,
             timestamp,
         };
-        let pending: Option<OracleReport> = env.storage().persistent().get(&DataKey::Pending(match_id));
+        let pending: Option<OracleReport> = env.storage().persistent().get(&pending_key);
         match pending {
             None => {
-                env.storage().persistent().set(&DataKey::Pending(match_id), &report);
+                env.storage().persistent().set(&pending_key, &report);
+                bump_instance(&env);
+                bump(&env, &pending_key);
+                bump(&env, &DataKey::Club(club_id));
                 ReportAccepted { club_id, match_id, oracle }.publish(&env);
                 Ok(OracleOutcome::Pending)
             }
@@ -690,15 +789,17 @@ impl UltronMarket {
                 if first.oracle == oracle {
                     return Err(Error::DuplicateReport);
                 }
-                if first.club_id != club_id
-                    || first.goals_for != goals_for
+                if first.goals_for != goals_for
                     || first.goals_against != goals_against
                 {
                     // Conflict: pause the club so nobody trades on a price that can't be trusted.
                     c.paused = true;
                     save_club(&env, &c);
-                    env.storage().persistent().set(&DataKey::Conflict(match_id), &(first.clone(), report.clone()));
-                    env.storage().persistent().remove(&DataKey::Pending(match_id));
+                    env.storage().persistent().set(&conflict_key, &(first.clone(), report.clone()));
+                    env.storage().persistent().remove(&pending_key);
+                    bump_instance(&env);
+                    bump(&env, &conflict_key);
+                    bump(&env, &DataKey::Club(club_id));
                     OracleConflict {
                         club_id,
                         match_id,
@@ -738,8 +839,11 @@ impl UltronMarket {
                     new_price,
                     settled_at: now,
                 };
-                env.storage().persistent().set(&DataKey::Settled(match_id), &s);
-                env.storage().persistent().remove(&DataKey::Pending(match_id));
+                env.storage().persistent().set(&settled_key, &s);
+                env.storage().persistent().remove(&pending_key);
+                bump_instance(&env);
+                bump(&env, &settled_key);
+                bump(&env, &DataKey::Club(club_id));
                 MatchSettled {
                     club_id,
                     match_id,
@@ -767,7 +871,9 @@ impl UltronMarket {
             let mut c = club(&env, club_id)?;
             c.paused = paused;
             save_club(&env, &c);
+            bump(&env, &DataKey::Club(club_id));
         }
+        bump_instance(&env);
         Ok(())
     }
 
@@ -777,6 +883,8 @@ impl UltronMarket {
         let mut c = club(&env, club_id)?;
         c.max_oi = max_oi;
         save_club(&env, &c);
+        bump_instance(&env);
+        bump(&env, &DataKey::Club(club_id));
         Ok(())
     }
 
@@ -802,11 +910,15 @@ impl UltronMarket {
     pub fn get_config(env: Env) -> Result<Config, Error> {
         config(&env)
     }
-    pub fn get_settlement(env: Env, match_id: u64) -> Option<Settlement> {
-        env.storage().persistent().get(&DataKey::Settled(match_id))
+    pub fn get_settlement(env: Env, match_id: u64, club_id: u32) -> Option<Settlement> {
+        env.storage().persistent().get(&DataKey::Settled(match_id, club_id))
     }
-    pub fn get_pending(env: Env, match_id: u64) -> Option<OracleReport> {
-        env.storage().persistent().get(&DataKey::Pending(match_id))
+    pub fn get_pending(env: Env, match_id: u64, club_id: u32) -> Option<OracleReport> {
+        env.storage().persistent().get(&DataKey::Pending(match_id, club_id))
+    }
+    /// Both oracle reports recorded for a conflicting (match_id, club_id), if any.
+    pub fn get_conflict(env: Env, match_id: u64, club_id: u32) -> Option<(OracleReport, OracleReport)> {
+        env.storage().persistent().get(&DataKey::Conflict(match_id, club_id))
     }
     /// Blend bTokens the market holds for the collateral reserve.
     pub fn blend_supply_btokens(env: Env) -> Result<i128, Error> {

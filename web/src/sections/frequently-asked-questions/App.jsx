@@ -1,0 +1,12 @@
+import {useState} from 'react';
+const questions = ['Is Family safe?', 'Can I switch from another wallet?', 'What networks does Family support?'];
+const answers = [
+<>Yes, Family is safe. Only you have access to your credentials and, consequently, your wallet and its assets. In addition, we employ several other security measures including requiring 2FA via biometrics for sensitive actions, such as signing transactions. Family has also been <a target="_blank" rel="noreferrer" href="https://family.co/media/family-wallet-audit-report-2024.pdf">audited by Zellic</a>, a leading security firm.</>,
+<>Yes, you can easily switch to Family from another wallet. If you're using a non-custodial wallet like Phantom or MetaMask and want to keep your current wallet addresses, you can import your existing wallet(s) into Family using your Secret Recovery Phrase or Private Key. Check out our simple guides on how to <a href="https://family.co/support/import-a-wallet-from-metamask">Import from MetaMask</a> and how to <a href="https://family.co/support/import-a-wallet-from-phantom">Import from Phantom</a>.</>,
+<>Family currently supports Ethereum mainnet, as well as Layer 2 networks (L2s) including Optimism, Base, Arbitrum, Polygon, and zkSync, with more to come.</>
+];
+export default function App(){
+ const [open,setOpen]=useState(null);
+ const toggle=i=>setOpen(v=>v===i?null:i);
+ return <main className="demo-root"><div className="inner"><section className="faq" aria-labelledby="faq-title"><h1 id="faq-title">Frequently Asked Questions</h1><div className="right"><div className="accordion">{questions.map((q,i)=><div className={`item ${open===i?'open':''}`} key={q}><button className="toggle" aria-label={q} aria-expanded={open===i} aria-controls={`answer-${i}`} onClick={()=>toggle(i)}><span className="horizontal"/><span className="vertical"/></button><div className="content"><h4 onClick={()=>toggle(i)}>{q}</h4><div id={`answer-${i}`} className="answer-collapse" inert={open!==i?true:undefined}><div className="answer"><p>{answers[i]}</p></div></div></div></div>)}</div><a className="more" href="https://family.co/faqs"><span>See More FAQs <svg width="18" height="15" viewBox="0 0 18 15" fill="none"><path fillRule="evenodd" clipRule="evenodd" d="M9.94417 0.373474L17.2534 7.49997L9.94417 14.6265L8.7225 13.3735L13.8492 8.37497H0L0 6.62497L13.8492 6.62497L8.7225 1.62647L9.94417 0.373474Z" fill="currentColor"/></svg></span></a></div></section></div></main>
+}

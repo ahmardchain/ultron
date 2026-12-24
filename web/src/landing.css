@@ -1,0 +1,24 @@
+/* Landing page (Family.co sections) shell. Only active while body.is-landing. */
+#landing-root{display:none}
+body.is-landing #landing-root{display:block}
+body.is-landing{background:#fff;color:#171717;padding-bottom:0;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+body.is-landing #nav,body.is-landing #app,body.is-landing #tabbar,body.is-landing .backdrop,body.is-landing #sheet-root,body.is-landing #toast-root{display:none!important}
+.navigation-and-wallet-hero-root{isolation:isolate;position:relative}
+.explore-ethereum-root{isolation:isolate;position:relative}
+.send-receive-and-swap-root{isolation:isolate;position:relative}
+.wallet-capabilities-root{isolation:isolate;position:relative}
+.nft-experience-root{isolation:isolate;position:relative}
+.watch-wallets-root{isolation:isolate;position:relative}
+.understand-wallet-activity-root{isolation:isolate;position:relative}
+.wallet-security-root{isolation:isolate;position:relative}
+.onboarding-and-wallet-root{isolation:isolate;position:relative}
+.latest-from-family-root{isolation:isolate;position:relative}
+.details-and-real-time-root{isolation:isolate;position:relative}
+.protect-your-assets-root{isolation:isolate;position:relative}
+.organise-your-wallet-root{isolation:isolate;position:relative}
+.see-everything-clearly-root{isolation:isolate;position:relative}
+.friends-of-family-root{isolation:isolate;position:relative}
+.frequently-asked-questions-root{isolation:isolate;position:relative}
+.explore-family-download-call-root{isolation:isolate;position:relative}
+.footer-root{isolation:isolate;position:relative}
+

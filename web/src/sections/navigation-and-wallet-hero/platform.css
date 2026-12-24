@@ -1,0 +1,29 @@
+@scope (.navigation-and-wallet-hero-root) {
+  .ehZAiw{ display: grid; grid-template-columns: 1fr 1fr; gap: 32px; width: 100%; position: relative; }
+  @media (max-width: 600px){
+    .ehZAiw{ display: flex; flex-direction: column; gap: 24px; }
+  }
+  .eULzet{ --border: rgba(0,0,0,0.07); --transition: all 0.2s ease-out; flex: 1 1 0%; height: 100%; background: rgb(249, 247, 246); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--border); padding: 1px; display: flex; flex-direction: column; gap: 0px; cursor: pointer; transition: var(--transition); position: relative; }
+  .eULzet::before{ content: ""; position: absolute; inset: -4px; border-radius: 19px; box-shadow: rgba(77, 175, 255, 0) 0px 0px 0px 1px; transition: box-shadow 0.2s ease-out; }
+  .eULzet:hover, .eULzet:focus{ --border: rgba(0,0,0,0.1); background-color: rgb(244, 242, 241); }
+  .eULzet:hover::before, .eULzet:focus::before{ box-shadow: rgb(77, 175, 255) 0px 0px 0px 3.5px; }
+  .ixApcK{ font-size: 17px; font-style: normal; font-weight: 600; line-height: 110%; letter-spacing: -0.22px; color: rgb(18, 18, 18); display: flex; flex-direction: row; gap: 8px; -webkit-box-align: center; align-items: center; }
+  .gLCWQn{ font-size: 15px; font-style: normal; font-weight: 500; line-height: 22px; letter-spacing: -0.13px; color: rgb(132, 130, 129); }
+  .jKItOL{ display: inline-flex; padding: 2px 7px 2px 5px; -webkit-box-pack: center; justify-content: center; -webkit-box-align: center; align-items: center; gap: 2px; border-radius: 999px; color: white; font-size: 13px; font-style: normal; font-weight: 500; line-height: normal; letter-spacing: -0.09px; }
+  .cdjMAm{ overflow: hidden; }
+  .cdjMAm span{ height: auto; width: calc(100% + 2px); margin-left: -1px; }
+  .cdjMAm span svg{ display: block; }
+  .cdjMAm .regular-image{ display: block; }
+  .cdjMAm .small-image{ display: none; }
+  @media (max-width: 600px){
+    .cdjMAm{ margin: 0px auto; }
+    .cdjMAm span{ height: 132px; width: auto; margin: 0px auto; }
+    .cdjMAm span svg{ height: 100%; width: auto; }
+    .cdjMAm .regular-image{ display: none; }
+    .cdjMAm .small-image{ display: block; }
+  }
+  @media (max-width: 360px){
+    .cdjMAm span{ transform: translateY(2%); }
+  }
+  .jeAifu{ flex: 0 0 auto; transition: var(--transition); display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 18px 24px; box-shadow: 0 -1px var(--border); position: relative; }
+}

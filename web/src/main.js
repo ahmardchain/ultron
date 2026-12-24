@@ -1,5 +1,6 @@
 import MD from "./market-data.json";
 import * as C from "./chain.js";
+import { chartBlockHTML, drawMatchChart } from "./chart.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
@@ -22,7 +23,13 @@ const S = {
   positions: [],
   league: "All",
   ticket: { side: "long", type: "market", amount: 10, lev: 5, slip: 100 },
-  range: "w",
+  range: "m",
+  hero: "ARS",
+  hrange: "m",
+  hz: { zoom: null, level: 1 },
+  cz: { zoom: null, level: 1 },
+  q: "",
+  votes: JSON.parse(localStorage.getItem("ultron-votes") || "{}"),
   replay: null,
   busy: false,
 };
@@ -32,7 +39,7 @@ function parseRoute() {
   const [page, arg] = h.split("/");
   return { page: page || "markets", arg };
 }
-window.addEventListener("hashchange", () => { stopReplay(); S.route = parseRoute(); render(); window.scrollTo(0, 0); });
+window.addEventListener("hashchange", () => { stopReplay(); const prev = S.route; S.route = parseRoute(); if (prev.page !== S.route.page || prev.arg !== S.route.arg) { S.cz = { zoom: null, level: 1 }; } render(); window.scrollTo(0, 0); });
 const go = (h) => { location.hash = h; };
 
 function loadWallet() {
@@ -102,6 +109,7 @@ function renderNav() {
   $("#nav").innerHTML = `
     <a class="brand" href="#/markets"><span class="mark">U</span>ULTRON</a>
     <div class="links"><span class="nav-lens" aria-hidden="true"></span>${links.map(([k, l]) => `<button class="navlink ${pg === k || (pg === "club" && k === "markets") ? "on" : ""}" data-go="#/${k}">${l}</button>`).join("")}</div>
+    <div class="searchwrap"><label class="search glass-inner"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="clubsearch" placeholder="Find a club" autocomplete="off" value="${esc(S.q)}" aria-label="Find a club"/></label><div class="searchres" id="searchres" hidden></div></div>
     <div class="spacer"></div>
     <a class="chip glass-inner blendchip" href="${C.EXPLORER_CONTRACT(C.BLEND_POOL)}" target="_blank" rel="noopener" title="Blend testnet pool ${C.BLEND_POOL}"><span class="dot"></span><span class="lbl">${blend} · ${short(C.BLEND_POOL, 4)}</span></a>
     ${S.kp
@@ -185,40 +193,91 @@ function clubCard(code) {
   </div>`;
 }
 
+function openPositionsOn(code) {
+  return S.positions.filter((p) => p.open && ID2CODE[p.club_id] === code);
+}
+function posPill(code) {
+  const open = openPositionsOn(code);
+  if (!open.length) return `<span class="chip glass-inner pospill"><span class="dot"></span>On-chain · Blend yield</span>`;
+  const pnl = open.reduce((a, p) => a + pnlEstimate(p).pnl, 0);
+  const sh = pnlEstimate(open[0]).shortSide;
+  return `<span class="chip glass-inner pospill">Your ${sh ? "short" : "long"} <b class="mono ${pnl >= 0 ? "up" : "down"}">${pnl >= 0 ? "+" : "−"}${fmt(Math.abs(pnl))} XLM</b></span>`;
+}
+function chartState(code, z, range) {
+  return { range, zoom: z.zoom, level: z.level || 1, pos: openPositionsOn(code).map((p) => ({ entry: Number(p.entry_price) / 1e7, short: pnlEstimate(p).shortSide })) };
+}
+function rangeControls(scope, range, z) {
+  const zoomed = z.zoom != null || (z.level || 1) !== 1;
+  return `<div class="ranges lensbar hrange" data-scope="${scope}"><span class="lens" aria-hidden="true"></span>${[["w", "1W"], ["m", "1M"], ["a", "3M"]].map(([k, l]) => `<button class="fchip ${range === k ? "on" : ""}" data-hrange="${k}" data-scope="${scope}">${l}</button>`).join("")}</div>
+    <div class="zoombtns"><button class="btn sm zb" data-zlvl="out" data-scope="${scope}" aria-label="Zoom out">−</button><button class="btn sm zb" data-zlvl="in" data-scope="${scope}" aria-label="Zoom in">+</button></div>
+    ${zoomed ? `<button class="btn sm resetview" data-reset="${scope}">Reset view</button>` : ""}`;
+}
+function heroHead(code, scope) {
+  const t = TEAMS[code];
+  const range = scope === "hero" ? S.hrange : S.range;
+  const z = scope === "hero" ? S.hz : S.cz;
+  const ch = changePct(code, range);
+  const rl = { w: "this week", m: "this month", a: "in 3 months" }[range];
+  return `<div class="hhead">
+    <div class="hleft">
+      ${crest(t.crest, "lg")}
+      <div class="hid"><div class="ticker">$${code}${isPaused(code) ? ' <span class="tag D">PAUSED</span>' : ""}</div><div class="muted hname">${esc(t.name)}</div></div>
+      <div class="hprice mono">${fmt(livePrice(code))}</div>
+      <div class="hchg"><div class="mono ${ch >= 0 ? "up" : "down"}">${ch >= 0 ? "▲" : "▼"} ${fmt(Math.abs(livePrice(code) - livePrice(code) / (1 + ch / 100)))} (${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch))}%)</div><div class="muted" style="font-size:12px">${rl}</div></div>
+      ${posPill(code)}
+    </div>
+    <div class="hright">${rangeControls(scope, range, z)}</div>
+  </div>
+  ${scope === "hero" ? `<div class="clubswitch" role="group" aria-label="Switch club">${CODES.map((c) => `<button class="csw ${c === code ? "on" : ""}" data-hero="${c}">${crest(TEAMS[c].crest, "xs")}<span>$${c}</span></button>`).join("")}</div>` : ""}`;
+}
+function voteHTML(code) {
+  const t = TEAMS[code], nx = t.next || {};
+  const base = { W: Math.round((nx.pw || 0.5) * 100), D: Math.round((nx.pd || 0.25) * 100) };
+  base.L = 100 - base.W - base.D;
+  const v = S.votes[code];
+  const cnt = { ...base };
+  if (v) cnt[v] += 1;
+  const tot = cnt.W + cnt.D + cnt.L;
+  const pct = (k) => Math.round((cnt[k] / tot) * 100);
+  const word = { W: "win", D: "draw", L: "lose" };
+  const top = ["W", "D", "L"].sort((a, b) => base[b] - base[a])[0];
+  const say = v
+    ? `You said <b class="r${v}">${word[v]}</b>. <b class="mono">${pct(v)}%</b> of ${esc(t.name)} fans agree`
+    : `<b class="mono">${base[top]}%</b> of ${esc(t.name)} fans say ${word[top]}. <b>You?</b>`;
+  return `<div class="fanvote"><p>${say}</p><div class="votebtns">${["W", "D", "L"].map((k) => `<button class="btn sm vote r${k} ${v === k ? "on" : ""}" data-vote="${code}:${k}" aria-pressed="${v === k}">${word[k].toUpperCase()}${v ? ` <span class="mono vp">${pct(k)}%</span>` : ""}</button>`).join("")}</div></div>`;
+}
+function actionStrip(code) {
+  const t = TEAMS[code];
+  return `<div class="actionstrip">${voteHTML(code)}<div class="lsbtns"><button class="btn long big" data-trade="${code}:long">LONG ${esc(t.name).toUpperCase()}</button><button class="btn short big" data-trade="${code}:short">SHORT</button></div></div>`;
+}
+function fixtureChip(code) {
+  const t = TEAMS[code], nx = t.next || {};
+  const paused = isPaused(code);
+  const when = nx.ko ? new Date(nx.ko).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) : "";
+  const ch = changePct(code, "m");
+  return `<button class="fxcard" data-go="#/club/${code}">
+    <span class="fxl">${crest(t.crest, "sm")}<span><b>$${code}</b><small class="muted">v ${esc(nx.opp || "—")}</small></span></span>
+    <span class="fxr">${paused ? '<span class="tag D">PAUSED</span>' : `<span class="fxwhen">${esc(when)}</span>`}<span class="mono fxpx">${fmt(livePrice(code))}</span><span class="mono ${ch >= 0 ? "up" : "down"}" style="font-size:12px">${ch >= 0 ? "+" : ""}${fmt(ch)}%</span></span>
+  </button>`;
+}
+
 function renderMarkets() {
-  const hero = "ARS";
-  const t = TEAMS[hero];
+  const hero = TEAMS[S.hero] ? S.hero : "ARS";
   const leagues = ["All", ...new Set(MD.teams.map((x) => x.league))];
   const list = CODES.filter((c) => S.league === "All" || TEAMS[c].league === S.league);
+  const fx = [...CODES].sort((a, b) => (TEAMS[a].next?.ko || 0) - (TEAMS[b].next?.ko || 0));
   app.innerHTML = `
-  <section class="hero">
-    <div class="panel glass">
-      <div class="kicker">Stellar testnet · Protocol 30</div>
-      <h1>Every football club has a price.<br/>Go long or short.</h1>
-      <p class="muted" style="max-width:520px;line-height:1.5">Results move it. Think a club will do well, go long. Think it won't, go short. Your margin sits in Blend and earns yield between matchdays.</p>
-      <div class="badges">
-        <span class="chip glass-inner"><span class="dot"></span>Live contract ${short(C.CONTRACT, 5)}</span>
-        <span class="chip glass-inner">CAP-84 club addresses (W…)</span>
-        <span class="chip glass-inner">Dual-oracle match guard</span>
-      </div>
-      <div class="stats">
-        <div class="stat glass-inner"><span class="muted" style="font-size:12px">Clubs</span><b>8</b></div>
-        <div class="stat glass-inner"><span class="muted" style="font-size:12px">Max leverage</span><b>30×</b></div>
-        <div class="stat glass-inner"><span class="muted" style="font-size:12px">Collateral</span><b>XLM</b></div>
-      </div>
-    </div>
-    <div class="panel glass" data-go="#/club/${hero}" style="cursor:pointer">
-      <div class="clubhead">${crest(t.crest)}<div><div class="ticker">$${hero}</div><div class="muted" style="font-size:12px">${esc(t.name)} · ${esc(t.league)}</div></div>
-        <div style="margin-left:auto;text-align:right">${pctHTML(changePct(hero, "w"))}<div class="muted" style="font-size:12px">this week</div></div></div>
-      <div class="pricebig" style="margin-top:14px">${fmt(livePrice(hero))}</div>
-      ${spark(seriesOf(hero, "m"), 400, 120)}
-      <div class="muted" style="font-size:12.5px">Next: v ${esc(t.next?.opp || "")} · ${Math.round((t.next?.pw || 0) * 100)}% to win</div>
-      <div class="row-actions"><button class="btn long" data-trade="${hero}:long">Long $${hero}</button><button class="btn short" data-trade="${hero}:short">Short $${hero}</button></div>
-    </div>
+  <section class="herochart">
+    ${heroHead(hero, "hero")}
+    ${chartBlockHTML("hero-chart", 400)}
+    ${actionStrip(hero)}
   </section>
+  <div class="section-title livenext"><h2 class="disp">LIVE AND NEXT.</h2><span class="muted" style="font-size:13px">Change over the past month</span></div>
+  <div class="fxstrip">${fx.map(fixtureChip).join("")}</div>
   <div class="section-title"><h2>Markets</h2><div class="filters lensbar"><span class="lens" aria-hidden="true"></span>${leagues.map((l) => `<button class="fchip ${S.league === l ? "on" : ""}" data-league="${esc(l)}">${esc(l)}</button>`).join("")}</div></div>
-  <p class="muted" style="margin:4px">Prices are read live from the Ultron contract on Stellar testnet.${S.chainErr ? " <b class=down>Chain read failed: " + esc(S.chainErr) + "</b>" : ""}</p>
+  <p class="muted" style="margin:4px">Prices are read live from the Ultron contract <a class="mono" target="_blank" rel="noopener" href="${C.EXPLORER_CONTRACT(C.CONTRACT)}">${short(C.CONTRACT, 5)}</a> on Stellar testnet. Chart history is the prototype's match record, anchored to the live price.${S.chainErr ? " <b class=down>Chain read failed: " + esc(S.chainErr) + "</b>" : ""}</p>
   <section class="clubgrid">${list.map(clubCard).join("")}</section>`;
+  drawMatchChart("hero-chart", hero, chartState(hero, S.hz, S.hrange), livePrice(hero));
 }
 
 function ticketHTML(code) {
@@ -262,41 +321,43 @@ function ticketHTML(code) {
 
 function renderClub(code) {
   const t = TEAMS[code];
-  const rp = MD.replay[code];
   const nx = t.next || {};
   app.innerHTML = `
   <button class="back" data-go="#/markets">← Markets</button>
-  <div class="clubpage">
-    <div class="left">
-      <div class="panel glass">
-        <div class="kicker">Next game</div>
-        <div class="clubhead" style="margin-top:8px">${crest(nx.oppCrest, "sm")}<b>v ${esc(nx.opp || "—")}</b></div>
-        <div class="muted" style="font-size:12.5px;margin-top:4px">${nx.ko ? new Date(nx.ko).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}</div>
-        <div class="prob">
-          <div style="background:var(--long-tint)"><span class="muted">Win</span><b class="up">${Math.round((nx.pw || 0) * 100)}%</b><span class="mono" style="font-size:11px">${nx.win > 0 ? "+" : ""}${fmt(nx.win || 0)}%</span></div>
-          <div style="background:rgba(17,19,21,.05)"><span class="muted">Draw</span><b>${Math.round((nx.pd || 0) * 100)}%</b><span class="mono" style="font-size:11px">${nx.draw > 0 ? "+" : ""}${fmt(nx.draw || 0)}%</span></div>
-          <div style="background:var(--short-tint)"><span class="muted">Lose</span><b class="down">${Math.round((nx.pl || 0) * 100)}%</b><span class="mono" style="font-size:11px">${fmt(nx.lose || 0)}%</span></div>
+  <div class="clubpage2">
+    <div class="clubmain">
+      <section class="herochart clubchart">
+        ${heroHead(code, "club")}
+        ${chartBlockHTML("club-chart", 380)}
+        ${actionStripClub(code)}
+      </section>
+      <div class="clubinfo">
+        <div class="panel glass">
+          <div class="kicker">Next game</div>
+          <div class="clubhead" style="margin-top:8px">${crest(nx.oppCrest, "sm")}<b>v ${esc(nx.opp || "—")}</b></div>
+          <div class="muted" style="font-size:12.5px;margin-top:4px">${nx.ko ? new Date(nx.ko).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) : ""}</div>
+          <div class="prob">
+            <div style="background:var(--long-tint)"><span class="muted">Win</span><b class="up">${Math.round((nx.pw || 0) * 100)}%</b><span class="mono" style="font-size:11px">${nx.win > 0 ? "+" : ""}${fmt(nx.win || 0)}%</span></div>
+            <div style="background:rgba(255,255,255,.06)"><span class="muted">Draw</span><b style="color:#F59E0B">${Math.round((nx.pd || 0) * 100)}%</b><span class="mono" style="font-size:11px">${nx.draw > 0 ? "+" : ""}${fmt(nx.draw || 0)}%</span></div>
+            <div style="background:var(--short-tint)"><span class="muted">Lose</span><b class="down">${Math.round((nx.pl || 0) * 100)}%</b><span class="mono" style="font-size:11px">${fmt(nx.lose || 0)}%</span></div>
+          </div>
+        </div>
+        <div class="panel glass">
+          <div class="kicker">Previous games</div>
+          <div class="list" style="margin-top:8px">${(t.results || []).slice(0, 6).map((r) => `<div class="li glass-inner"><span class="tag ${r.res}">${r.res}</span>${crest(r.oc, "sm")}<div class="grow"><div style="font-size:13.5px">${esc(r.opp)}</div><div class="muted mono" style="font-size:11px">${esc(r.score)}</div></div><span class="mono ${r.pct >= 0 ? "up" : "down"}" style="font-size:12px">${r.pct > 0 ? "+" : ""}${fmt(r.pct)}%</span></div>`).join("")}</div>
         </div>
       </div>
-      <div class="panel glass" style="margin-top:14px">
-        <div class="kicker">Previous games</div>
-        <div class="list" style="margin-top:8px">${(t.results || []).slice(0, 6).map((r) => `<div class="li glass-inner"><span class="tag ${r.res}">${r.res}</span>${crest(r.oc, "sm")}<div class="grow"><div style="font-size:13.5px">${esc(r.opp)}</div><div class="muted mono" style="font-size:11px">${esc(r.score)}</div></div><span class="mono ${r.pct >= 0 ? "up" : "down"}" style="font-size:12px">${r.pct > 0 ? "+" : ""}${fmt(r.pct)}%</span></div>`).join("")}</div>
+      <div class="panel glass" style="margin-top:16px">
+        <div class="section-title" style="margin-top:0"><h2 style="font-size:17px">Your positions on $${code}</h2></div>
+        ${positionsTable(S.positions.filter((p) => ID2CODE[p.club_id] === code))}
       </div>
-    </div>
-    <div class="panel glass">
-      <div class="clubhead">${crest(t.crest)}<div><div class="ticker" style="font-size:18px">$${code} <span class="chip glass-inner" style="padding:2px 8px;font-size:11px">30×</span></div><div class="muted" style="font-size:12px">${esc(t.name)} · ${esc(t.league)}</div></div>
-        <div style="margin-left:auto">${isPaused(code) ? '<span class="tag L">TRADING PAUSED</span>' : '<span class="chip glass-inner"><span class="dot"></span>On-chain</span>'}</div></div>
-      <div style="display:flex;align-items:flex-end;gap:14px;margin-top:14px"><div class="pricebig" id="bigprice">${fmt(livePrice(code))}</div><div id="chg" style="padding-bottom:6px">${pctHTML(changePct(code, S.range))}</div></div>
-      <div class="chartwrap"><canvas class="chart" id="chart"></canvas></div>
-      <div class="ranges lensbar" style="margin-top:8px"><span class="lens" aria-hidden="true"></span>${[["d", "1D"], ["w", "1W"], ["m", "1M"], ["a", "3M"]].map(([k, l]) => `<button class="fchip ${S.range === k ? "on" : ""}" data-range="${k}">${l}</button>`).join("")}
-        <span style="flex:1"></span>${rp ? `<button class="btn sm" id="replay">${S.replay ? "Stop replay" : "Replay last game"}</button>` : ""}</div>
-      ${rp ? `<div class="livebar glass" id="livebar"><span class="muted">Last game</span><b>${rp.home ? esc(t.name) : esc(rp.opp)} ${esc(rp.score)} ${rp.home ? esc(rp.opp) : esc(t.name)}</b><span class="mono" id="replaymin"></span></div>` : ""}
-      <div class="section-title" style="margin-top:18px"><h2 style="font-size:17px">Your positions on $${code}</h2></div>
-      ${positionsTable(S.positions.filter((p) => ID2CODE[p.club_id] === code))}
     </div>
     ${ticketHTML(code)}
   </div>`;
-  drawChart(code);
+  drawMatchChart("club-chart", code, chartState(code, S.cz, S.range), livePrice(code));
+}
+function actionStripClub(code) {
+  return `<div class="actionstrip club">${voteHTML(code)}<div class="muted" style="font-size:12.5px">${isPaused(code) ? "Trading is paused on this club" : "Pick Long or Short in the trade ticket"}</div></div>`;
 }
 
 function isShort(p) {
@@ -428,7 +489,7 @@ function drawChart(code, override) {
     ctx.beginPath(); ctx.moveTo(padL, Y(e)); ctx.lineTo(w - padR, Y(e)); ctx.stroke(); ctx.setLineDash([]);
   }
 }
-window.addEventListener("resize", () => { if (S.route.page === "club") drawChart(S.route.arg); });
+window.addEventListener("resize", () => redrawCharts());
 
 function stopReplay() { if (S.replay) { clearInterval(S.replay); S.replay = null; } }
 function startReplay(code) {
@@ -541,11 +602,33 @@ function toast(msg) {
   setTimeout(() => el.remove(), 3200);
 }
 
+function zoomState(scope) { return scope === "club" ? S.cz : S.hz; }
+function redrawCharts() {
+  if (S.route.page === "club" && TEAMS[S.route.arg]) drawMatchChart("club-chart", S.route.arg, chartState(S.route.arg, S.cz, S.range), livePrice(S.route.arg));
+  else if ($("#hero-chart")) drawMatchChart("hero-chart", S.hero, chartState(S.hero, S.hz, S.hrange), livePrice(S.hero));
+}
+function searchResults() {
+  const box = $("#searchres"); if (!box) return;
+  const q = S.q.trim().toLowerCase();
+  const hits = CODES.filter((c) => !q || c.toLowerCase().includes(q) || TEAMS[c].name.toLowerCase().includes(q) || TEAMS[c].league.toLowerCase().includes(q));
+  box.innerHTML = hits.length ? hits.map((c) => `<button data-go="#/club/${c}">${crest(TEAMS[c].crest, "xs")}<span><b>$${c}</b> <span class="muted">${esc(TEAMS[c].name)}</span></span><span class="mono" style="margin-left:auto">${fmt(livePrice(c))}</span></button>`).join("") : `<div class="muted" style="padding:10px 12px;font-size:13px">No club found</div>`;
+}
+document.addEventListener("focusin", (ev) => { if (ev.target.id === "clubsearch") { searchResults(); const b = $("#searchres"); if (b) b.hidden = false; } });
+document.addEventListener("click", (ev) => { if (!ev.target.closest(".searchwrap")) { const b = $("#searchres"); if (b) b.hidden = true; } });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { const b = $("#searchres"); if (b) b.hidden = true; } if (ev.key === "Enter" && ev.target.id === "clubsearch") { const first = $("#searchres [data-go]"); if (first) { S.q = ""; go(first.dataset.go); } } });
+
 document.addEventListener("click", async (ev) => {
-  const el = ev.target.closest("[data-go],[data-demo],[data-trade],[data-league],[data-side],[data-otype],[data-amt],[data-range],[data-close],[data-guard],[data-sheet-action],[data-close-sheet],#place,#replay,#refund,#newwallet");
+  const el = ev.target.closest("[data-go],[data-demo],[data-hero],[data-hrange],[data-zlvl],[data-reset],[data-zoomgame],[data-unzoom],[data-vote],[data-trade],[data-league],[data-side],[data-otype],[data-amt],[data-range],[data-close],[data-guard],[data-sheet-action],[data-close-sheet],#place,#replay,#refund,#newwallet");
   if (!el) return;
   if (el.hasAttribute("data-close-sheet") && ev.target === el) return closeSheet();
   if (el.dataset.sheetAction !== undefined) { const a = el.dataset.sheetAction; closeSheet(); if (a !== "close") go(a); return; }
+  if (el.dataset.hero) { if (S.hero !== el.dataset.hero) { S.hero = el.dataset.hero; S.hz = { zoom: null, level: 1 }; } return render(); }
+  if (el.dataset.hrange) { const sc = el.dataset.scope; if (sc === "club") S.range = el.dataset.hrange; else S.hrange = el.dataset.hrange; const z = zoomState(sc); z.zoom = null; z.level = 1; return render(); }
+  if (el.dataset.zlvl) { const z = zoomState(el.dataset.scope); if (z.zoom != null) { if (el.dataset.zlvl === "out") z.zoom = null; return render(); } const lv = z.level || 1; z.level = el.dataset.zlvl === "in" ? Math.min(4, lv * 1.5) : Math.max(1, lv / 1.5); if (z.level < 1.01) z.level = 1; return render(); }
+  if (el.dataset.reset) { const z = zoomState(el.dataset.reset); z.zoom = null; z.level = 1; return render(); }
+  if (el.dataset.zoomgame !== undefined) { const z = zoomState(el.dataset.chart === "club-chart" ? "club" : "hero"); const i = Number(el.dataset.zoomgame); z.zoom = z.zoom === i ? null : i; return render(); }
+  if (el.dataset.unzoom) { const z = zoomState(el.dataset.unzoom === "club-chart" ? "club" : "hero"); z.zoom = null; return render(); }
+  if (el.dataset.vote) { const [code, k] = el.dataset.vote.split(":"); if (S.votes[code] === k) delete S.votes[code]; else S.votes[code] = k; localStorage.setItem("ultron-votes", JSON.stringify(S.votes)); return render(); }
   if (el.dataset.trade) { ev.stopPropagation(); const [code, side] = el.dataset.trade.split(":"); S.ticket.side = side; go("#/club/" + code); return; }
   if (el.dataset.go) return go(el.dataset.go);
   if (el.hasAttribute("data-demo")) { el.disabled = true; try { await createDemoWallet(); } catch (e) { toast(e.message); } render(); return; }
@@ -563,6 +646,7 @@ document.addEventListener("click", async (ev) => {
   if (el.id === "newwallet") { localStorage.removeItem("ultron-demo-secret"); S.kp = null; try { await createDemoWallet(); } catch (e) { toast(e.message); } return render(); }
 });
 document.addEventListener("input", (ev) => {
+  if (ev.target.id === "clubsearch") { S.q = ev.target.value; searchResults(); const b = $("#searchres"); if (b) b.hidden = false; return; }
   if (ev.target.id === "amt") { S.ticket.amount = ev.target.value; updateTicketNumbers(); }
   if (ev.target.id === "lev") { S.ticket.lev = Number(ev.target.value); const l = $("#levlbl"); if (l) l.textContent = S.ticket.lev + "×"; updateTicketNumbers(); }
 });
@@ -578,5 +662,5 @@ function updateTicketNumbers() {
   render();
   await Promise.all([refreshChain(), refreshWallet()]);
   render();
-  setInterval(async () => { if (S.busy) return; await refreshChain(); if (!S.replay) { const keep = $("#amt") === document.activeElement; if (!keep) render(); } }, 20000);
+  setInterval(async () => { if (S.busy) return; await refreshChain(); if (!S.replay) { const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement; if (!keep) render(); } }, 20000);
 })();

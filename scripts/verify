@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Re-runnable check of the Ultron deployment on Stellar testnet.
+# Reads evidence/testnet-proof.json and verifies, via Stellar RPC / CLI read-only views:
+#   contract wasm hash, 8 clubs, 8 W... club addresses, Blend supply/withdraw events,
+#   guard rejections (failed txs + error codes), oracle conflict pause and settlement.
+# Needs: stellar CLI >= 27 (for "stellar xdr decode"), curl, jq, python3. No keys or secrets.
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+export PATH="$HOME/.cargo/bin:$PATH"
+for bin in stellar curl jq python3; do
+  command -v "$bin" >/dev/null 2>&1 || { echo "missing dependency: $bin"; exit 2; }
+done
+PROOF=evidence/testnet-proof.json
+C=$(jq -r .contract_id $PROOF)
+POOL=$(jq -r .blend_pool $PROOF)
+ADMIN=$(jq -r .accounts.admin $PROOF)
+pass=0; fail=0
+ok(){ echo "PASS  $1"; pass=$((pass+1)); }
+bad(){ echo "FAIL  $1"; fail=$((fail+1)); }
+view(){ stellar contract invoke --id "$C" --source-account "$ADMIN" --network testnet --send=no -- "$@" 2>/dev/null | tail -1; }
+tx(){ curl -s -X POST https://soroban-testnet.stellar.org -H 'content-type: application/json' \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getTransaction\",\"params\":{\"hash\":\"$1\"}}"; }
+events(){ tx "$1" | python3 scripts/tx_events.py; }
+
+echo "== Ultron verify on Stellar testnet =="
+H=$(stellar contract info hash --contract-id "$C" --network testnet 2>/dev/null | tr -d '[:space:]"')
+[ "$H" = "$(jq -r .wasm_hash $PROOF)" ] && ok "contract $C wasm hash $H" || bad "wasm hash $H"
+
+N=$(view get_clubs | jq length)
+[ "$N" = 8 ] && ok "8 clubs initialized" || bad "club count $N"
+
+# Decode a CAP-84 muxed contract address (W...) locally: base32 -> version byte, 32-byte contract id, 8-byte id, CRC16-XModem.
+decode_w(){ python3 - "$1" <<'PY'
+import base64, sys
+w = sys.argv[1]
+raw = base64.b32decode(w + "=" * (-len(w) % 8))
+def crc16(data):
+    crc = 0
+    for b in data:
+        crc ^= b << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) if crc & 0x8000 else crc << 1
+            crc &= 0xFFFF
+    return crc
+body, chk = raw[:-2], raw[-2:]
+assert raw[0] == 22 << 3, "not a muxed contract address"
+assert crc16(body).to_bytes(2, "little") == chk, "bad checksum"
+cid = base64.b32encode(bytes([2 << 3]) + body[1:33] + crc16(bytes([2 << 3]) + body[1:33]).to_bytes(2, "little")).decode().rstrip("=")
+print(cid, int.from_bytes(body[33:41], "big"))
+PY
+}
+
+for t in ARS LIV MCI CHE RMA BAR BAY PSG; do
+  W=$(jq -r ".club_muxed_addresses.$t.w" $PROOF); ID=$(jq -r ".club_muxed_addresses.$t.id" $PROOF)
+  D=$(decode_w "$W" 2>/dev/null)
+  [ "$D" = "$C $ID" ] && ok "\$$t W address $W -> contract, id $ID" || bad "\$$t W address decodes to $D"
+done
+
+CFG=$(view get_config)
+echo "$CFG" | jq -e ".blend_pool==\"$POOL\"" >/dev/null && ok "config points at Blend pool $POOL" || bad "blend pool config"
+
+OPEN=$(jq -r '.transactions[] | select(.step|startswith("1. open_position")) | .hash' $PROOF)
+events "$OPEN" | grep -q "blend_supply $POOL" && ok "open_position tx $OPEN supplied margin to Blend" || bad "no Blend supply in $OPEN"
+events "$OPEN" | grep -q "position_opened club=1" && ok "open_position routed by W address to club 1 (\$ARS)" || bad "club routing"
+
+for s in "5a" "5b"; do
+  H=$(jq -r ".transactions[] | select(.step|startswith(\"$s.\")) | .hash" $PROOF)
+  events "$H" | grep -q "blend_withdraw $POOL" && ok "close_position $s tx $H withdrew from Blend" || bad "no Blend withdraw in $H"
+  events "$H" | grep -q "position_closed" && ok "close_position $s paid out ($(events "$H" | grep position_closed))" || bad "no close event $H"
+done
+
+check_fail(){ # hash code name
+  R=$(tx "$1"); ST=$(echo "$R" | jq -r .result.status)
+  CODE=$(echo "$R" | python3 scripts/tx_events.py --errors | head -1)
+  [ "$ST" = FAILED ] && [ "$CODE" = "$2" ] && ok "$3 rejected on-chain: tx $1 FAILED with Contract #$2" || bad "$3 tx $1 status=$ST code=$CODE"
+}
+check_fail "$(jq -r '.transactions[]|select(.step|startswith("2a."))|.hash' $PROOF)" 3 PriceMoved
+check_fail "$(jq -r '.transactions[]|select(.step|startswith("2b."))|.hash' $PROOF)" 4 ClubIsFull
+check_fail "$(jq -r '.transactions[]|select(.step|startswith("3c."))|.hash' $PROOF)" 14 StaleReport
+check_fail "$(jq -r '.transactions[]|select(.step|startswith("3e."))|.hash' $PROOF)" 5 TradingPaused
+
+CF=$(jq -r '.transactions[]|select(.step|startswith("3b."))|.hash' $PROOF)
+events "$CF" | grep -q "oracle_conflict club=3" && ok "conflicting oracle scores emitted oracle_conflict ($CF)" || bad "no conflict event"
+MCI=$(view get_club --club_id 3)
+echo "$MCI" | jq -e '.paused==true' >/dev/null && ok "\$MCI paused after oracle conflict" || echo "INFO  \$MCI paused=$(echo "$MCI" | jq .paused) (admin may have unpaused)"
+
+SE=$(jq -r '.transactions[]|select(.step|startswith("4b."))|.hash' $PROOF)
+events "$SE" | grep -q "match_settled club=1" && ok "dual-oracle settlement recorded ($SE): $(events "$SE" | grep match_settled)" || bad "no settlement"
+S=$(view get_settlement --match_id 2026122101)
+echo "$S" | jq -e '.old_price=="3623500000" and .new_price=="3804675000"' >/dev/null && ok "settlement stored: \$ARS 362.35 -> 380.4675" || bad "settlement $S"
+
+echo; echo "$pass passed, $fail failed"
+[ $fail -eq 0 ]

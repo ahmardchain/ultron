@@ -1,0 +1,28 @@
+== Ultron verify on Stellar testnet ==
+PASS  contract CAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GZMIM wasm hash 8ca6415ce13d1e2add5d271ed0837e92200e77c6c9a1ec4fa0274a8238f02948
+PASS  8 clubs initialized
+PASS  $ARS W address WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAAAEWN4 -> contract, id 1
+PASS  $LIV W address WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAAAJH64 -> contract, id 2
+PASS  $MCI W address WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAAANXP4 -> contract, id 3
+PASS  $CHE W address WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAAASEY4 -> contract, id 4
+PASS  $RMA W address WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAAAWUJ4 -> contract, id 5
+PASS  $BAR W address WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAAA3F24 -> contract, id 6
+PASS  $BAY W address WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAAA7VL4 -> contract, id 7
+PASS  $PSG W address WAS2MBGTGOW45T6OK3OOGKO2LL5S2D7UO4G7N2IHL5P3UHHQGQ2GYAAAAAAAAAAABACU6 -> contract, id 8
+PASS  config points at Blend pool CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF
+PASS  open_position tx c22aa99b12457c90d65ed276c1d424fb4a0f763833c73c8b2a327e0407c62451 supplied margin to Blend
+PASS  open_position routed by W address to club 1 ($ARS)
+PASS  close_position 5a tx 54e6bdfe87ecf0d761a52af3570ff2e3711a6b660663564029e1e49f9908009e withdrew from Blend
+PASS  close_position 5a paid out (position_closed club=1 exit_price=3804675000 payout=750004057 pnl=-250000000 position_id=2 withdrawn_from_blend=1000004057)
+PASS  close_position 5b tx f65a0ff38e56701c83b8c9059f876fdaf22e6c493954c12f496796a0b5ec7ded withdrew from Blend
+PASS  close_position 5b paid out (position_closed club=1 exit_price=3804675000 payout=1250012462 pnl=250000000 position_id=1 withdrawn_from_blend=1000012462)
+PASS  PriceMoved rejected on-chain: tx 5ffae9cd9cba45a69b602008b4ee8a04bbcacda97d09adf465ebe21a87203d86 FAILED with Contract #3
+PASS  ClubIsFull rejected on-chain: tx 99efbc54f4dc4dd60a71230d974bca7be66b1fe51a411ef59615a12a0a74f469 FAILED with Contract #4
+PASS  StaleReport rejected on-chain: tx e612f78afbd3e27aa25fba3726e72af25a71a0a6009aa4337f4b03b7ad1cc07b FAILED with Contract #14
+PASS  TradingPaused rejected on-chain: tx 6c0d7aacaecac3ddc195c8b16f4db44d534756afc6b8feae7210bc1163615ae1 FAILED with Contract #5
+PASS  conflicting oracle scores emitted oracle_conflict (cbef5ea401932c6af3f698ef23442d52f35128e2a5eb576e980af64d8f9e83b1)
+PASS  $MCI paused after oracle conflict
+PASS  dual-oracle settlement recorded (99cab37aa67196f2662e5c99093065ebe521ad8c7d08f530f7d12965cb3952bc): match_settled club=1 goals_against=1 goals_for=3 new_price=3804675000 old_price=3623500000
+PASS  settlement stored: $ARS 362.35 -> 380.4675
+
+25 passed, 0 failed

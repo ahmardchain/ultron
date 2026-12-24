@@ -256,8 +256,6 @@ function ticketHTML(code) {
     ${club ? `<div class="notice">Open interest ${fmt(Number(club.open_interest) / 1e7, 0)} / ${fmt(Number(club.max_oi) / 1e7, 0)} XLM${club.paused ? " · paused by oracle guard" : ""}</div>` : ""}
     <div class="field"><div class="muted" style="font-size:12px;margin-bottom:6px">Guard checks · real calls simulated against the live contract</div>
       <div class="quick" style="flex-wrap:wrap"><button class="btn sm" data-guard="price">Price moved</button><button class="btn sm" data-guard="full">Club is full</button><button class="btn sm" data-guard="paused">Paused</button><button class="btn sm" data-guard="max">Eight clubs</button></div></div>
-    <div class="field"><div class="muted" style="font-size:12px;margin-bottom:6px">Guard checks · real calls simulated against the live contract</div>
-      <div class="quick" style="flex-wrap:wrap"><button class="btn sm" data-guard="price">Price moved</button><button class="btn sm" data-guard="full">Club is full</button><button class="btn sm" data-guard="paused">Paused</button><button class="btn sm" data-guard="max">Eight clubs</button></div></div>
     ${!S.kp ? `<div class="notice">No wallet yet. Placing an order creates a Friendbot-funded demo wallet for you.</div>` : ""}
   </aside>`;
 }

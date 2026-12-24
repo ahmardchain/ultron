@@ -369,64 +369,70 @@ body,.backdrop,.glass,.glass-inner,.sheet,.btn,.chip,.fchip,.seg,.seg .thumb,.na
 .tabbar button.on{background:transparent!important;box-shadow:none!important}
 .tabbar button:active{transform:scale(.96)}
 
-/* ---------- Dark: transparent optical glass ---------- */
+/* ---------- Dark: sleek smoked transparent Liquid Glass ---------- */
 :root .nav.glass,
 :root .tabbar.glass,
 :root .livebar.glass,
 :root .toast.glass{
-  background:rgba(28,31,36,.38);
-  -webkit-backdrop-filter:blur(24px) saturate(210%);
-  backdrop-filter:blur(24px) saturate(210%);
-  border:1px solid rgba(255,255,255,.16);
-  box-shadow:inset 0 1.5px 1px rgba(255,255,255,.22), inset 0 -1px 1px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+  background:rgba(18,20,24,.46);
+  -webkit-backdrop-filter:blur(26px) saturate(190%);
+  backdrop-filter:blur(26px) saturate(190%);
+  border:1px solid rgba(255,255,255,.09);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12), inset 0 -1px 0 rgba(0,0,0,.35), 0 10px 30px rgba(0,0,0,.42);
 }
 :root .chip.glass-inner,
 :root .chip.glass,
 :root .fchip{
-  background:rgba(255,255,255,.07);
-  border:1px solid rgba(255,255,255,.14);
-  box-shadow:inset 0 1px 1px rgba(255,255,255,.18), 0 3px 10px rgba(0,0,0,.22);
+  background:rgba(255,255,255,.04);
+  border:1px solid rgba(255,255,255,.08);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09), 0 3px 10px rgba(0,0,0,.22);
 }
-:root .fchip.on{background:rgba(242,244,247,.92);color:#111315}
+:root .fchip.on{background:rgba(255,255,255,.11);color:#F2F4F7;border-color:rgba(255,255,255,.14)}
 :root .btn{
-  background:rgba(255,255,255,.09);
-  border:1px solid rgba(255,255,255,.18);
-  box-shadow:inset 0 1px 1px rgba(255,255,255,.22), 0 6px 18px rgba(0,0,0,.28);
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.10);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.11), 0 6px 18px rgba(0,0,0,.28);
 }
-:root .btn:hover{background:rgba(255,255,255,.15)}
-:root .btn.primary{background:rgba(242,244,247,.92);color:#111315;border:1px solid rgba(255,255,255,.5)}
-:root .btn.long{background:rgba(22,163,74,.74);color:#fff;border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.4), inset 0 -1px 1px rgba(0,0,0,.18)}
-:root .btn.short{background:rgba(225,29,72,.74);color:#fff;border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.4), inset 0 -1px 1px rgba(0,0,0,.18)}
+:root .btn:hover{background:rgba(255,255,255,.09)}
+:root .btn.primary{
+  background:rgba(255,255,255,.11);
+  color:#F2F4F7;
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 8px 22px rgba(0,0,0,.34);
+}
+:root .btn.primary:hover{background:rgba(255,255,255,.16)}
+:root .btn.long{
+  background:rgba(22,163,74,.68);
+  color:#fff;
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(0,0,0,.22), 0 6px 18px rgba(22,163,74,.20);
+}
+:root .btn.short{
+  background:rgba(225,29,72,.68);
+  color:#fff;
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(0,0,0,.22), 0 6px 18px rgba(225,29,72,.20);
+}
 :root .seg,
 :root .lensbar{
-  background:rgba(255,255,255,.06);
-  border:1px solid rgba(255,255,255,.14);
-  box-shadow:inset 0 1px 1px rgba(255,255,255,.12);
+  background:rgba(255,255,255,.035);
+  border:1px solid rgba(255,255,255,.08);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
 }
 :root .seg .thumb{
-  background:rgba(255,255,255,.14);
-  border:1px solid rgba(255,255,255,.2);
-  box-shadow:inset 0 1px 1px rgba(255,255,255,.24), 0 2px 8px rgba(0,0,0,.3);
+  background:rgba(255,255,255,.09);
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 2px 8px rgba(0,0,0,.32);
 }
-:root .seg.long .thumb{background:rgba(22,163,74,.26);border-color:rgba(22,163,74,.35)}
-:root .seg.short .thumb{background:rgba(225,29,72,.26);border-color:rgba(225,29,72,.35)}
+:root .seg.long .thumb{background:rgba(22,163,74,.22);border-color:rgba(22,163,74,.30)}
+:root .seg.short .thumb{background:rgba(225,29,72,.22);border-color:rgba(225,29,72,.30)}
 :root .nav-lens,
-:root .tabbar .lens{
-  background:rgba(255,255,255,.12);
-  border:1px solid rgba(255,255,255,.18);
-  box-shadow:inset 0 1px 1px rgba(255,255,255,.22), 0 2px 8px rgba(0,0,0,.3);
-}
+:root .tabbar .lens,
 :root .lensbar .lens{
-  background:rgba(242,244,247,.92);
-  border:1px solid rgba(255,255,255,.5);
-  box-shadow:inset 0 1px 1px rgba(255,255,255,.9), 0 2px 8px rgba(0,0,0,.35);
+  background:rgba(255,255,255,.09);
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 2px 8px rgba(0,0,0,.32);
 }
-:root .lensbar .fchip.on{color:#111315;background:transparent}
-
-:root .seg, :root .lensbar{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
-:root .nav-lens{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.18);box-shadow:inset 0 1px 1px rgba(255,255,255,.22), 0 2px 8px rgba(0,0,0,.3)}
-:root .seg .thumb{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.2)}
-:root .seg.long .thumb{background:rgba(22,163,74,.26);border-color:rgba(22,163,74,.35)}
-:root .seg.short .thumb{background:rgba(225,29,72,.26);border-color:rgba(225,29,72,.35)}
+:root .lensbar .fchip.on{color:#F2F4F7;background:transparent}
 .nav .btn{white-space:nowrap}
 @media(max-width:480px){ .nav{gap:8px;padding-left:12px} .nav .btn.sm{padding:7px 10px;font-size:12px} .brand{letter-spacing:.08em} }

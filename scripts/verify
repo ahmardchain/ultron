@@ -60,6 +60,15 @@ done
 CFG=$(view get_config)
 echo "$CFG" | jq -e ".blend_pool==\"$POOL\"" >/dev/null && ok "config points at Blend pool $POOL" || bad "blend pool config"
 
+# USDC collateral: config collateral must be the Blend testnet USDC SAC, and that SAC must be an enabled Blend pool reserve.
+USDC=$(jq -r .collateral.address $PROOF)
+CFG=$(view get_config)
+[ "$(echo "$CFG" | jq -r .collateral)" = "$USDC" ] && ok "collateral is Blend testnet USDC SAC $USDC" || bad "collateral $(echo "$CFG" | jq -r .collateral) != $USDC"
+SYM=$(stellar contract invoke --id "$USDC" --source-account "$ADMIN" --network testnet --send=no -- symbol 2>/dev/null | tail -1 | tr -d '"')
+case "$SYM" in USDC|USDC:GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56) ok "collateral SAC symbol is USDC ($SYM)";; *) bad "USDC SAC symbol $SYM";; esac
+RES=$(stellar contract invoke --id "$POOL" --source-account "$ADMIN" --network testnet --send=no -- get_reserve --asset "$USDC" 2>/dev/null | tail -1)
+echo "$RES" | jq -e '.config.enabled==true' >/dev/null && ok "Blend pool USDC reserve enabled (index $(echo "$RES" | jq -r .config.index), b_rate $(echo "$RES" | jq -r .data.b_rate))" || bad "Blend USDC reserve $RES"
+
 OPEN=$(jq -r '.transactions[] | select(.step|startswith("1. open_position")) | .hash' $PROOF)
 events "$OPEN" | grep -q "blend_supply $POOL" && ok "open_position tx $OPEN supplied margin to Blend" || bad "no Blend supply in $OPEN"
 events "$OPEN" | grep -q "position_opened club=1" && ok "open_position routed by W address to club 1 (\$ARS)" || bad "club routing"
@@ -92,7 +101,7 @@ echo "$S" | jq -e '.old_price=="3623500000" and .new_price=="3768440000" and .go
 SL=$(view get_settlement --match_id 401879200 --club_id 2)
 echo "$SL" | jq -e '.goals_for==2 and .goals_against==1 and .club_id==2' >/dev/null && ok "real ESPN settlement stored: event 401879200 \$LIV 2-1 Tottenham" || bad "LIV settlement $SL"
 
-# Winner closed first: the long (5a) closed before the short (5b) and still got its full +20 XLM.
+# Winner closed first: the long (5a) closed before the short (5b) and still got its full +20 USDC.
 LA=$(jq -r '.transactions[]|select(.step|startswith("5a."))|.hash' $PROOF)
 LB=$(jq -r '.transactions[]|select(.step|startswith("5b."))|.hash' $PROOF)
 TA=$(curl -s "https://horizon-testnet.stellar.org/transactions/$LA" | jq -r .created_at)

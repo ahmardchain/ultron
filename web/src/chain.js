@@ -1,12 +1,15 @@
 // Ultron <-> Stellar Protocol 30 testnet.
 import {
-  Address, Contract, Keypair, Networks, SorobanDataBuilder, TransactionBuilder, nativeToScVal, scValToNative, rpc, xdr,
+  Address, Asset, Horizon, Operation, Contract, Keypair, Networks, SorobanDataBuilder, TransactionBuilder, nativeToScVal, scValToNative, rpc, xdr,
 } from "@stellar/stellar-sdk";
 import proof from "./testnet-proof.json";
 
 export const CONTRACT = proof.contract_id;
 export const BLEND_POOL = proof.blend_pool;
-export const XLM_SAC = proof.collateral.address;
+export const USDC_SAC = proof.collateral.address;
+export const USDC_ISSUER = proof.collateral.issuer || "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56";
+export const USDC = new Asset("USDC", USDC_ISSUER);
+export const SYM = "USDC";
 export const CLUB_W = Object.fromEntries(Object.entries(proof.club_muxed_addresses).map(([k, v]) => [k, v.w]));
 export const CLUB_ID = Object.fromEntries(Object.entries(proof.club_muxed_addresses).map(([k, v]) => [k, v.id]));
 export const PROOF = proof;
@@ -16,6 +19,7 @@ export const EXPLORER_CONTRACT = (c) => "https://stellar.expert/explorer/testnet
 
 const server = new rpc.Server(RPC_URL);
 const PASS = Networks.TESTNET;
+const horizon = new Horizon.Server("https://horizon-testnet.stellar.org");
 const READ_SOURCE = proof.accounts.admin;
 
 export const ERRORS = {
@@ -175,16 +179,91 @@ export async function fundWithFriendbot(pub) {
   return true;
 }
 
-export async function xlmBalance(pub) {
+export async function usdcBalance(pub) {
   const tx = await buildTx(READ_SOURCE, "get_config", []);
-  // balance via XLM SAC
+  // balance via USDC SAC (also 0 if the account has no USDC trustline yet)
   const acct = await server.getAccount(READ_SOURCE);
   const t = new TransactionBuilder(acct, { fee: "1000", networkPassphrase: PASS })
-    .addOperation(new Contract(XLM_SAC).call("balance", addr(pub)))
+    .addOperation(new Contract(USDC_SAC).call("balance", addr(pub)))
     .setTimeout(60).build();
   const sim = await server.simulateTransaction(t);
   if (rpc.Api.isSimulationError(sim)) return 0n;
   return BigInt(scValToNative(sim.result.retval));
+}
+
+
+/** True if the account already holds a USDC (Blend issuer) trustline. */
+export async function hasUsdcTrustline(pub) {
+  try {
+    const a = await horizon.loadAccount(pub);
+    return a.balances.some((b) => b.asset_code === "USDC" && b.asset_issuer === USDC_ISSUER);
+  } catch { return false; }
+}
+
+/** Open the USDC trustline with a classic changeTrust signed by the demo key (fallback path). */
+export async function addUsdcTrustline(kp) {
+  const acct = await horizon.loadAccount(kp.publicKey());
+  const tx = new TransactionBuilder(acct, { fee: "10000", networkPassphrase: PASS })
+    .addOperation(Operation.changeTrust({ asset: USDC })).setTimeout(120).build();
+  tx.sign(kp);
+  await horizon.submitTransaction(tx);
+}
+
+/**
+ * Get testnet USDC from Blend's public testnet faucet through our same-origin /api/faucet proxy.
+ * The faucet returns an envelope sourced by the Blend issuer that opens the USDC trustline and pays
+ * 1,000 testnet USDC; the demo key signs it (its changeTrust ops are sourced by the user) and submits it.
+ * Returns {ok, hash, alreadyClaimed}.
+ */
+export async function dripBlendUsdc(kp) {
+  let lastErr = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const res = await fetch("/api/faucet?account=" + encodeURIComponent(kp.publicKey()));
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.xdr) throw new Error(j.error || ("faucet HTTP " + res.status));
+      const tx = TransactionBuilder.fromXDR(j.xdr, PASS);
+      if (!tx.operations || tx.operations.length === 0) return { ok: false, alreadyClaimed: true };
+      tx.sign(kp);
+      const r = await horizon.submitTransaction(tx);
+      return { ok: true, hash: r.hash };
+    } catch (e) {
+      lastErr = e;
+      // The faucet envelope uses the issuer's sequence number, so concurrent requests can collide; retry with a fresh envelope.
+      await new Promise((r) => setTimeout(r, 2500 + attempt * 1500));
+    }
+  }
+  throw new Error("Blend testnet faucet: " + String((lastErr && (lastErr.response?.data?.extras?.result_codes ? JSON.stringify(lastErr.response.data.extras.result_codes) : lastErr.message)) || lastErr).slice(0, 200));
+}
+
+/**
+ * One-click judge wallet funding: Friendbot XLM (fees + trustline reserve), then Blend testnet USDC.
+ * If Blend's faucet says this account already claimed but it holds no USDC, open the trustline and
+ * buy testnet USDC on the testnet DEX with XLM (path payment), when someone is selling USDC.
+ */
+export async function fundDemoWalletUsdc(kp, onStep) {
+  const step = (m) => { try { onStep && onStep(m); } catch {} };
+  step("Funding XLM for fees from Friendbot");
+  await fundWithFriendbot(kp.publicKey());
+  if ((await usdcBalance(kp.publicKey())) > 0n) return { source: "existing" };
+  step("Getting 1,000 testnet USDC from the Blend faucet");
+  let drip = null;
+  try { drip = await dripBlendUsdc(kp); } catch (e) { drip = { ok: false, error: e }; }
+  if (drip.ok) return { source: "blend-faucet", hash: drip.hash };
+  if ((await usdcBalance(kp.publicKey())) > 0n) return { source: "blend-faucet" };
+  step("Blend faucet unavailable, trying the testnet DEX");
+  if (!(await hasUsdcTrustline(kp.publicKey()))) await addUsdcTrustline(kp);
+  try {
+    const acct = await horizon.loadAccount(kp.publicKey());
+    const tx = new TransactionBuilder(acct, { fee: "10000", networkPassphrase: PASS })
+      .addOperation(Operation.pathPaymentStrictReceive({ sendAsset: Asset.native(), sendMax: "2000", destination: kp.publicKey(), destAsset: USDC, destAmount: "500" }))
+      .setTimeout(120).build();
+    tx.sign(kp);
+    const r = await horizon.submitTransaction(tx);
+    return { source: "dex", hash: r.hash };
+  } catch (e) {
+    throw new Error(drip.error ? drip.error.message : "Could not get testnet USDC: Blend faucet already claimed for this wallet and no testnet DEX offer is selling USDC. Create a new demo wallet.");
+  }
 }
 
 export async function accountExists(pub) {
@@ -204,10 +283,10 @@ export async function blendMarketPosition() {
   return b;
 }
 
-export async function blendXlmReserve() {
+export async function blendUsdcReserve() {
   const acct = await server.getAccount(READ_SOURCE);
   const t = new TransactionBuilder(acct, { fee: "1000", networkPassphrase: PASS })
-    .addOperation(new Contract(BLEND_POOL).call("get_reserve", addr(XLM_SAC)))
+    .addOperation(new Contract(BLEND_POOL).call("get_reserve", addr(USDC_SAC)))
     .setTimeout(60).build();
   const sim = await server.simulateTransaction(t);
   if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);

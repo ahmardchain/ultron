@@ -1,32 +1,35 @@
 == Ultron verify on Stellar testnet ==
-PASS  contract CC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDW23S wasm hash 5909f0d4c8b0bf7760ec4ba81c406e61551d2c881702f3ef6094e25a08d45039
+PASS  contract CDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PHWCM wasm hash f0d5acaa051768948b479688697faeb474c97de5f399926fe8f39e42daeb0391
 PASS  8 clubs initialized
-PASS  $ARS W address WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAAAEIUE -> contract, id 1
-PASS  $LIV W address WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAAAJZHE -> contract, id 2
-PASS  $MCI W address WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAAANJWE -> contract, id 3
-PASS  $CHE W address WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAAAS2BE -> contract, id 4
-PASS  $RMA W address WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAAAWKQE -> contract, id 5
-PASS  $BAR W address WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAAA33DE -> contract, id 6
-PASS  $BAY W address WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAAA7LSE -> contract, id 7
-PASS  $PSG W address WC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDWAAAAAAAAAAABA4NG -> contract, id 8
+PASS  $ARS W address WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAAAEVLA -> contract, id 1
+PASS  $LIV W address WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAAAJEYA -> contract, id 2
+PASS  $MCI W address WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAAANUJA -> contract, id 3
+PASS  $CHE W address WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAAASH6A -> contract, id 4
+PASS  $RMA W address WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAAAWXPA -> contract, id 5
+PASS  $BAR W address WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAAA3G4A -> contract, id 6
+PASS  $BAY W address WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAAA7WNA -> contract, id 7
+PASS  $PSG W address WDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PGAAAAAAAAAAABABSC -> contract, id 8
 PASS  config points at Blend pool CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF
-PASS  open_position tx 5428e4b1a1dccccc4c847a06de3eca5a36d356090e5cc3d41089ed67809e0e08 supplied margin to Blend
+PASS  collateral is Blend testnet USDC SAC CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU
+PASS  collateral SAC symbol is USDC (USDC)
+PASS  Blend pool USDC reserve enabled (index 3, b_rate 1083348385169)
+PASS  open_position tx 2c01789744fece00352986e9b3d5768c035457e09f01f406c2c3d0f436ffaaec supplied margin to Blend
 PASS  open_position routed by W address to club 1 ($ARS)
-PASS  close_position 5a tx ed5885f858485fda536190ae5f1e529960a85cfac0f0c65f8491cb0bd3013aa9 withdrew from Blend
-PASS  close_position 5a paid out (position_closed club=1 exit_price=3768440000 payout=1200008362 pnl=200000000 position_id=1 withdrawn_from_blend=1000008362)
-PASS  close_position 5b tx 3c7f70bc5832de48011ee8554adc25c61da9b7e25a1c3b2b5a23eb4b42f209e3 withdrew from Blend
-PASS  close_position 5b paid out (position_closed club=1 exit_price=3768440000 payout=800008362 pnl=-200000000 position_id=2 withdrawn_from_blend=1000008362)
-PASS  PriceMoved rejected on-chain: tx e2a128ed2ab21a683faca831b5e7774691f0caae05f10595db43bc8eed302085 FAILED with Contract #3
-PASS  ClubIsFull rejected on-chain: tx 3c84590f94080519904a1f273de29ed3aae911f10db2a33750750dbb66fdf4f3 FAILED with Contract #4
-PASS  StaleReport rejected on-chain: tx 5a5e0ef75e07267abddf746ae37fd139eed50f5147d27dd6df2c2f798b41ae54 FAILED with Contract #14
-PASS  TradingPaused rejected on-chain: tx 3ed6733d51a5dfb76903853b0a7463917e1b57070c0085b03ab0cd1c7a58b986 FAILED with Contract #5
-PASS  conflicting oracle scores emitted oracle_conflict (78fd5bcb5064935fc040077f2caa32c0e9504622ca096b913b7e12eaf89462af)
+PASS  close_position 5a tx 2d688d334e008373a9e07ec59864302a471777fac286bc45ff81ea05fa33c6e5 withdrew from Blend
+PASS  close_position 5a paid out (position_closed club=1 exit_price=3768440000 payout=1200001222 pnl=200000000 position_id=1 withdrawn_from_blend=1000001222)
+PASS  close_position 5b tx e3304f6391109a6c6b499caee41e84a74daca01483f9985193040580fa3767a2 withdrew from Blend
+PASS  close_position 5b paid out (position_closed club=1 exit_price=3768440000 payout=800001222 pnl=-200000000 position_id=2 withdrawn_from_blend=1000001222)
+PASS  PriceMoved rejected on-chain: tx 765738bb7b0f0fb9da12b9c38c7d1308ed3cd1ddff8b1fefd3f855f8eea9828c FAILED with Contract #3
+PASS  ClubIsFull rejected on-chain: tx fb9ffe41bb5a65ebab03f690b61b2b59fc9be805850014315d1316299a4ff6c0 FAILED with Contract #4
+PASS  StaleReport rejected on-chain: tx 424806e0aa3d73e1d0c30344c661f036ebdaaab79052e4b7a5f0b3864c865082 FAILED with Contract #14
+PASS  TradingPaused rejected on-chain: tx 453a256ab5acb54bdc329a0165b6c3f76955addf1f9dfae6d4bf4752f655d6c8 FAILED with Contract #5
+PASS  conflicting oracle scores emitted oracle_conflict (dc7d0828aabd79b2ac812e31cb8138458b432e83d3a95e80be0bf462ed9ba771)
 PASS  $MCI paused after oracle conflict
-PASS  dual-oracle settlement recorded (38a23457256235221e7b08b03da88d57fb5469fb7b77fbe84643a6f7b2a451a0): match_settled club=1 goals_against=2 goals_for=3 new_price=3768440000 old_price=3623500000
+PASS  dual-oracle settlement recorded (05b87f93d0552e2e4d018ff752aca954eefddcc1294ff1f73803b885a7e74712): match_settled club=1 goals_against=2 goals_for=3 new_price=3768440000 old_price=3623500000
 PASS  real ESPN settlement stored: event 401879204 $ARS 3-2 Man United, 362.35 -> 376.844 (+4%)
 PASS  real ESPN settlement stored: event 401879200 $LIV 2-1 Tottenham
-PASS  winner closed first (2026-12-24T14:30:44Z < 2026-12-24T14:30:49Z) and was paid full profit: position_closed club=1 exit_price=3768440000 payout=1200008362 pnl=200000000 position_id=1 withdrawn_from_blend=1000008362
+PASS  winner closed first (2026-12-24T17:51:44Z < 2026-12-24T17:51:54Z) and was paid full profit: position_closed club=1 exit_price=3768440000 payout=1200001222 pnl=200000000 position_id=1 withdrawn_from_blend=1000001222
 PASS  house reserve funded: reserve=4800000000 house_pnl=200000000 stroops
-PASS  storage TTL: instance + 8 clubs live for at least 535589 ledgers (~30 days) > 14 days
+PASS  storage TTL: instance + 8 clubs live for at least 535601 ledgers (~30 days) > 14 days
 
-29 passed, 0 failed
+32 passed, 0 failed

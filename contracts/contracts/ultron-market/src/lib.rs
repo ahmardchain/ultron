@@ -3,7 +3,7 @@
 //!
 //! - Each club has its own Protocol 30 (CAP-84) muxed "W..." deposit address:
 //!   the market contract's C-address + mux id 1..8. `open_position` routes by that id.
-//! - Trader collateral (XLM SAC, Friendbot-fundable) is supplied to the live Blend
+//! - Trader collateral (Blend testnet USDC SAC, dripped by the Blend testnet faucet) is supplied to the live Blend
 //!   testnet pool while the position is open, and withdrawn (with accrued interest) on close.
 //! - Club prices move only through the dual-source match oracle guard: two separate
 //!   oracle keys must report the same final score; a conflict pauses the club.
@@ -462,7 +462,7 @@ impl UltronMarket {
         Ok(())
     }
 
-    /// Adds XLM to the house reserve, which pays winning positions on close.
+    /// Adds collateral (USDC) to the house reserve, which pays winning positions on close.
     /// Anyone may fund it; the funds stay in the market.
     pub fn fund_reserve(env: Env, from: Address, amount: i128) -> Result<i128, Error> {
         from.require_auth();

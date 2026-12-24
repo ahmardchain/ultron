@@ -68,17 +68,25 @@ function loadWallet() {
 }
 async function createDemoWallet() {
   const kp = C.newKeypair();
-  toast("Creating demo wallet and funding it from Friendbot…");
-  await C.fundWithFriendbot(kp.publicKey());
+  toast("Creating demo wallet: Friendbot XLM for fees, then Blend testnet USDC…");
+  const f = await C.fundDemoWalletUsdc(kp, (m) => toast(m + "…"));
   localStorage.setItem("ultron-demo-secret", kp.secret());
   S.kp = kp;
   await refreshWallet();
-  toast("Demo wallet funded with testnet XLM");
+  toast(`Demo wallet funded with ${fmt(C.fromStroops(S.balance))} testnet USDC`);
+  return f;
+}
+// Returning visitors may hold an older demo wallet created before the USDC switch: top it up once.
+let toppedUp = false;
+async function ensureUsdc() {
+  if (!S.kp || toppedUp || S.balance > 0n) return;
+  toppedUp = true;
+  try { await C.fundDemoWalletUsdc(S.kp); await refreshWallet(); } catch (e) { console.warn(e); }
 }
 async function refreshWallet() {
   if (!S.kp) { S.balance = 0n; S.positions = []; return; }
   try {
-    S.balance = await C.xlmBalance(S.kp.publicKey());
+    S.balance = await C.usdcBalance(S.kp.publicKey());
     S.positions = await C.loadTraderPositions(S.kp.publicKey());
   } catch (e) { console.warn(e); }
 }
@@ -90,7 +98,7 @@ async function refreshChain() {
     for (const c of clubs) S.clubs[c.ticker] = c;
     S.config = await C.read("get_config");
     try { S.blendB = await C.blendMarketPosition(); } catch { S.blendB = null; }
-    try { S.blendReserve = await C.blendXlmReserve(); } catch { S.blendReserve = null; }
+    try { S.blendReserve = await C.blendUsdcReserve(); } catch { S.blendReserve = null; }
     S.chainErr = null;
   } catch (e) { S.chainErr = String(e.message || e); }
 }
@@ -167,7 +175,7 @@ function renderNav() {
     <div class="spacer"></div>
     <a class="chip glass-inner blendchip" href="${C.EXPLORER_CONTRACT(C.BLEND_POOL)}" target="_blank" rel="noopener" title="Blend testnet pool ${C.BLEND_POOL}"><span class="dot"></span><span class="lbl">${blend} · ${short(C.BLEND_POOL, 4)}</span></a>
     ${S.kp
-      ? `<button class="btn sm walletbtn" data-go="#/you"><span class="mono">${fmt(C.fromStroops(S.balance))} XLM</span></button>`
+      ? `<button class="btn sm walletbtn" data-go="#/you"><span class="mono">${fmt(C.fromStroops(S.balance))} USDC</span></button>`
       : `<button class="btn sm primary" data-demo>Try demo wallet</button>`}
   `;
   $("#tabbar").innerHTML = `<span class="lens" aria-hidden="true"></span>` + links.map(([k, l]) => `<button class="${pg === k || (pg === "club" && k === "markets") ? "on" : ""}" data-go="#/${k}">${l}</button>`).join("");
@@ -256,7 +264,7 @@ function posPill(code) {
   if (!open.length) return `<span class="chip glass-inner pospill"><span class="dot"></span>On-chain · Blend yield</span>`;
   const pnl = open.reduce((a, p) => a + pnlEstimate(p).pnl, 0);
   const sh = pnlEstimate(open[0]).shortSide;
-  return `<span class="chip glass-inner pospill">Your ${sh ? "short" : "long"} <b class="mono ${pnl >= 0 ? "up" : "down"}">${pnl >= 0 ? "+" : "−"}${fmt(Math.abs(pnl))} XLM</b></span>`;
+  return `<span class="chip glass-inner pospill">Your ${sh ? "short" : "long"} <b class="mono ${pnl >= 0 ? "up" : "down"}">${pnl >= 0 ? "+" : "−"}${fmt(Math.abs(pnl))} USDC</b></span>`;
 }
 function chartState(code, z, range) {
   return { range, zoom: z.zoom, level: z.level || 1, pos: openPositionsOn(code).map((p) => ({ entry: Number(p.entry_price) / 1e7, short: pnlEstimate(p).shortSide })) };
@@ -329,7 +337,7 @@ function renderLanding() {
     <div class="lp-left">
       <div class="lp-kicker"><span class="dot"></span>Built on Stellar Protocol 30 · Blend v2</div>
       <h1 class="lp-h1">Every football club has a price.<br/>Go long or short.</h1>
-      <p class="lp-sub muted">A continuous football club market on Stellar. Back clubs you think will win, short clubs you think will slip, and earn live Blend v2 yield on idle XLM margin between matchdays.</p>
+      <p class="lp-sub muted">A continuous football club market on Stellar. Back clubs you think will win, short clubs you think will slip, and earn live Blend v2 yield on idle USDC margin between matchdays.</p>
       <div class="lp-ctas">
         <button class="btn primary lp-cta-main" data-go="#/markets">Launch app →</button>
         <a class="btn" href="${C.EXPLORER_CONTRACT(C.CONTRACT)}" target="_blank" rel="noopener">View contract</a>
@@ -392,7 +400,7 @@ function renderLanding() {
       <div class="panel glass">
         <div class="kicker">02 · Blend v2 live pool</div>
         <h3>Idle margin earns yield</h3>
-        <p class="muted">Between matchdays, XLM collateral supplies the live Blend v2 testnet pool (${short(C.BLEND_POOL, 4)}) and unwinds automatically when you close.</p>
+        <p class="muted">Between matchdays, USDC collateral supplies the live Blend v2 testnet pool (${short(C.BLEND_POOL, 4)}) and unwinds automatically when you close.</p>
       </div>
       <div class="panel glass">
         <div class="kicker">03 · Dual-oracle guard</div>
@@ -445,24 +453,24 @@ function ticketHTML(code) {
     <div class="seg ${side}" style="--n:2;--i:${side === "long" ? 0 : 1}"><div class="thumb"></div>
       <button class="${side === "long" ? "on" : ""}" data-side="long">LONG ↑</button>
       <button class="${side === "short" ? "on" : ""}" data-side="short">SHORT ↓</button></div>
-    <div class="field"><label><span>Amount</span><span>Cash ${S.kp ? fmt(C.fromStroops(S.balance)) : "—"} XLM</span></label>
-      <div class="amount glass-inner"><input id="amt" type="number" min="0" step="1" value="${esc(tk.amount)}" inputmode="decimal"/><span class="mono muted">XLM</span></div>
+    <div class="field"><label><span>Amount</span><span>Cash ${S.kp ? fmt(C.fromStroops(S.balance)) : "—"} USDC</span></label>
+      <div class="amount glass-inner"><input id="amt" type="number" min="0" step="1" value="${esc(tk.amount)}" inputmode="decimal"/><span class="mono muted">USDC</span></div>
       <div class="quick">${[10, 25, 50].map((v) => `<button class="btn sm" data-amt="${v}">${v}</button>`).join("")}<button class="btn sm" data-amt="max">Max</button></div></div>
     <div class="field"><label><span>Multiplier</span><span class="mono" id="levlbl">${tk.lev}×</span></label>
       <input type="range" id="lev" min="1" max="30" value="${tk.lev}"/></div>
     <div class="field glass-inner" style="padding:8px 14px">
       <div class="kv"><span>Entry price</span><span class="mono">${fmt(price)}</span></div>
-      <div class="kv"><span>Position size</span><span class="mono">${fmt(amt * tk.lev)} XLM</span></div>
-      <div class="kv"><span>If they win</span><span class="mono ${move(nx.win || 0) >= 0 ? "up" : "down"}">${move(nx.win || 0) >= 0 ? "+" : ""}${fmt(move(nx.win || 0))} XLM</span></div>
-      <div class="kv"><span>If they lose</span><span class="mono ${move(nx.lose || 0) >= 0 ? "up" : "down"}">${move(nx.lose || 0) >= 0 ? "+" : ""}${fmt(move(nx.lose || 0))} XLM</span></div>
+      <div class="kv"><span>Position size</span><span class="mono">${fmt(amt * tk.lev)} USDC</span></div>
+      <div class="kv"><span>If they win</span><span class="mono ${move(nx.win || 0) >= 0 ? "up" : "down"}">${move(nx.win || 0) >= 0 ? "+" : ""}${fmt(move(nx.win || 0))} USDC</span></div>
+      <div class="kv"><span>If they lose</span><span class="mono ${move(nx.lose || 0) >= 0 ? "up" : "down"}">${move(nx.lose || 0) >= 0 ? "+" : ""}${fmt(move(nx.lose || 0))} USDC</span></div>
       <div class="kv"><span>Max slippage</span><span class="mono">${(tk.slip / 100).toFixed(1)}%</span></div>
     </div>
-    <div class="field"><button class="btn block ${side}" id="place" ${paused ? "disabled" : ""}>${paused ? "Trading is paused" : `${side === "long" ? "Long" : "Short"} ${esc(t.name)} · ${fmt(amt, 0)} XLM`}</button></div>
+    <div class="field"><button class="btn block ${side}" id="place" ${paused ? "disabled" : ""}>${paused ? "Trading is paused" : `${side === "long" ? "Long" : "Short"} ${esc(t.name)} · ${fmt(amt, 0)} USDC`}</button></div>
     <div class="field"><div class="muted" style="font-size:12px;margin-bottom:3px">$${code} club address · CAP-84 muxed, passed to open_position to route this order</div><div class="waddr">${esc(C.CLUB_W[code])}</div></div>
-    ${club ? `<div class="notice">Open interest ${fmt(Number(club.open_interest) / 1e7, 0)} / ${fmt(Number(club.max_oi) / 1e7, 0)} XLM${club.paused ? " · paused by oracle guard" : ""}</div>` : ""}
+    ${club ? `<div class="notice">Open interest ${fmt(Number(club.open_interest) / 1e7, 0)} / ${fmt(Number(club.max_oi) / 1e7, 0)} USDC${club.paused ? " · paused by oracle guard" : ""}</div>` : ""}
     <div class="field"><div class="muted" style="font-size:12px;margin-bottom:6px">Guard checks · real calls simulated against the live contract</div>
       <div class="quick" style="flex-wrap:wrap"><button class="btn sm" data-guard="price">Price moved</button><button class="btn sm" data-guard="full">Club is full</button><button class="btn sm" data-guard="paused">Paused</button><button class="btn sm" data-guard="max">Distinct clubs</button></div></div>
-    ${!S.kp ? `<div class="notice">No wallet yet. Placing an order creates a Friendbot-funded demo wallet for you.</div>` : ""}
+    ${!S.kp ? `<div class="notice">No wallet yet. Placing an order creates a demo wallet funded with testnet USDC for you.</div>` : ""}
   </aside>`;
 }
 
@@ -531,7 +539,7 @@ function positionsTable(list, all = false) {
   ${list.map((p) => { const code = ID2CODE[p.club_id]; const e = pnlEstimate(p); return `<tr>
     <td class="num">${p.id}</td>${all ? `<td><a href="#/club/${code}"><b>$${code}</b></a></td>` : ""}
     <td><span class="tag ${e.shortSide ? "L" : "W"}">${e.shortSide ? "SHORT" : "LONG"} ${p.leverage_x}×</span></td>
-    <td class="num">${fmt(Number(p.collateral) / 1e7)} XLM</td>
+    <td class="num">${fmt(Number(p.collateral) / 1e7)} USDC</td>
     <td class="num">${fmt(Number(p.entry_price) / 1e7)}</td>
     <td class="num">${fmt(livePrice(code))}</td>
     <td class="num ${p.open ? (e.pnl >= 0 ? "up" : "down") : "muted"}">${p.open ? (e.pnl >= 0 ? "+" : "") + fmt(e.pnl) : "—"}</td>
@@ -547,15 +555,15 @@ function renderPortfolio() {
   app.innerHTML = `
   <div class="section-title" style="margin-top:0"><h2>Portfolio</h2>${S.kp ? `<span class="chip glass-inner mono">${short(S.kp.publicKey(), 6)}</span>` : `<button class="btn sm primary" data-demo>Try demo wallet</button>`}</div>
   <section class="stats" style="grid-template-columns:repeat(4,1fr)">
-    <div class="stat glass panel"><span class="muted" style="font-size:12px">Cash to trade</span><b>${fmt(C.fromStroops(S.balance))} XLM</b></div>
-    <div class="stat glass panel"><span class="muted" style="font-size:12px">In open trades</span><b>${fmt(margin)} XLM</b></div>
-    <div class="stat glass panel"><span class="muted" style="font-size:12px">Est. open PnL</span><b class="${pnl >= 0 ? "up" : "down"}">${pnl >= 0 ? "+" : ""}${fmt(pnl)} XLM</b></div>
+    <div class="stat glass panel"><span class="muted" style="font-size:12px">Cash to trade</span><b>${fmt(C.fromStroops(S.balance))} USDC</b></div>
+    <div class="stat glass panel"><span class="muted" style="font-size:12px">In open trades</span><b>${fmt(margin)} USDC</b></div>
+    <div class="stat glass panel"><span class="muted" style="font-size:12px">Est. open PnL</span><b class="${pnl >= 0 ? "up" : "down"}">${pnl >= 0 ? "+" : ""}${fmt(pnl)} USDC</b></div>
     <div class="stat glass panel"><span class="muted" style="font-size:12px">Open positions</span><b>${open.length} / 8 clubs</b></div>
   </section>
   <div class="panel glass" style="margin-top:16px"><div class="kicker">Positions · read from contract</div><div style="margin-top:8px">${S.kp ? positionsTable([...S.positions].reverse(), true) : `<div class="empty glass-inner">Create a demo wallet to trade.</div>`}</div></div>
   <div class="panel glass" style="margin-top:16px"><div class="kicker">Blend yield</div>
     <p style="margin:8px 0 4px"><span class="chip glass-inner"><span class="dot"></span>Blend Yield Active</span></p>
-    <p class="muted" style="font-size:13.5px;line-height:1.5">Open-position margin is supplied to the Blend testnet pool <a class="mono" href="${C.EXPLORER_CONTRACT(C.BLEND_POOL)}" target="_blank" rel="noopener">${C.BLEND_POOL}</a> and withdrawn with accrued interest when you close. The market currently holds <b class="mono">${S.blendB === null ? "—" : fmt(Number(S.blendB) / 1e7, 4)}</b> Blend bTokens for all traders.${S.blendReserve ? ` XLM supply rate (b_rate): <span class="mono">${(Number(S.blendReserve.data.b_rate) / 1e12).toFixed(7)}</span>.` : ""}</p></div>`;
+    <p class="muted" style="font-size:13.5px;line-height:1.5">Open-position margin is supplied to the Blend testnet pool <a class="mono" href="${C.EXPLORER_CONTRACT(C.BLEND_POOL)}" target="_blank" rel="noopener">${C.BLEND_POOL}</a> and withdrawn with accrued interest when you close. The market currently holds <b class="mono">${S.blendB === null ? "—" : fmt(Number(S.blendB) / 1e7, 4)}</b> Blend bTokens for all traders.${S.blendReserve ? ` USDC supply rate (b_rate): <span class="mono">${(Number(S.blendReserve.data.b_rate) / 1e12).toFixed(7)}</span>.` : ""}</p></div>`;
 }
 
 function renderFeed() {
@@ -576,22 +584,22 @@ function renderYou() {
   app.innerHTML = `<div class="section-title" style="margin-top:0"><h2>You</h2></div>
   <div class="panel glass">
     ${S.kp ? `<div class="kicker">Demo wallet · Stellar testnet</div><div class="mono" style="margin:8px 0;word-break:break-all">${S.kp.publicKey()}</div>
-      <div class="pricebig" style="font-size:32px">${fmt(C.fromStroops(S.balance))} <span style="font-size:16px" class="muted">XLM</span></div>
-      <div class="row-actions"><button class="btn sm" id="refund">Top up from Friendbot</button><button class="btn sm" id="newwallet">New demo wallet</button><a class="btn sm" target="_blank" rel="noopener" href="https://stellar.expert/explorer/testnet/account/${S.kp.publicKey()}">View on explorer</a></div>
+      <div class="pricebig" style="font-size:32px">${fmt(C.fromStroops(S.balance))} <span style="font-size:16px" class="muted">USDC</span></div>
+      <div class="row-actions"><button class="btn sm" id="refund">Get testnet USDC</button><button class="btn sm" id="newwallet">New demo wallet</button><a class="btn sm" target="_blank" rel="noopener" href="https://stellar.expert/explorer/testnet/account/${S.kp.publicKey()}">View on explorer</a></div>
       <p class="notice">The demo key stays in this browser only. It is a testnet account with no real value.</p>`
-    : `<div class="kicker">Judge / demo mode</div><h3 style="margin:8px 0">One click gives you a funded testnet wallet.</h3><p class="muted">Ultron creates a key in your browser and funds it with Friendbot XLM. No extension, no faucet form.</p><button class="btn primary" data-demo>Create funded demo wallet</button>`}
+    : `<div class="kicker">Judge / demo mode</div><h3 style="margin:8px 0">One click gives you a funded testnet wallet.</h3><p class="muted">Ultron creates a key in your browser, funds it with Friendbot XLM for fees, and gets 1,000 testnet USDC from the Blend testnet faucet. No extension, no faucet form.</p><button class="btn primary" data-demo>Create funded demo wallet</button>`}
   </div>
   <div class="panel glass" style="margin-top:16px"><div class="kicker">Deployed contracts</div>
     <div class="kv"><span>Ultron market</span><a class="mono" target="_blank" rel="noopener" href="${C.EXPLORER_CONTRACT(C.CONTRACT)}">${short(C.CONTRACT, 8)}</a></div>
     <div class="kv"><span>Blend pool</span><a class="mono" target="_blank" rel="noopener" href="${C.EXPLORER_CONTRACT(C.BLEND_POOL)}">${short(C.BLEND_POOL, 8)}</a></div>
-    <div class="kv"><span>Collateral (XLM SAC)</span><span class="mono">${short(C.XLM_SAC, 8)}</span></div>
+    <div class="kv"><span>Collateral (Blend testnet USDC SAC)</span><span class="mono">${short(C.USDC_SAC, 8)}</span></div>
     <div class="kv"><span>Wasm hash</span><span class="mono">${short(p.wasm_hash, 8)}</span></div>
     <div class="kicker" style="margin-top:14px">Club addresses (CAP-84)</div>
     ${CODES.map((c) => `<div class="kv"><span>$${c}</span><span class="mono" style="font-size:11px">${C.CLUB_W[c]}</span></div>`).join("")}
   </div>
   <div class="panel glass" style="margin-top:16px"><div class="kicker">Proof transactions</div>
     ${p.transactions.filter((t) => !t.step.includes("superseded")).map((t) => `<div class="kv"><span>${esc(t.step)}</span><a class="mono" style="font-size:11px" target="_blank" rel="noopener" href="${C.EXPLORER_TX(t.hash)}">${short(t.hash, 8)} · ${t.status}</a></div>`).join("")}</div>
-  <div class="panel glass" style="margin-top:16px"><div class="kicker">Limits</div><p class="muted" style="font-size:13.5px;line-height:1.5">Testnet only. Match results are submitted by two demo oracle keys that read finished scores from ESPN, not by independent outside reporters. Profit on a winning position is paid from net trader losses plus the admin-funded house reserve, so it is only capped if both run out. Only market orders exist on-chain. Collateral is testnet XLM so every judge can self-fund with Friendbot.</p></div>`;
+  <div class="panel glass" style="margin-top:16px"><div class="kicker">Limits</div><p class="muted" style="font-size:13.5px;line-height:1.5">Testnet only. Match results are submitted by two demo oracle keys that read finished scores from ESPN, not by independent outside reporters. Profit on a winning position is paid from net trader losses plus the admin-funded house reserve, so it is only capped if both run out. Only market orders exist on-chain. Collateral is Blend testnet USDC (USDC issued by Blend's testnet issuer); the demo wallet gets 1,000 testnet USDC from Blend's public testnet faucet in one click.</p></div>`;
 }
 
 window.addEventListener("resize", () => redrawCharts());
@@ -607,7 +615,7 @@ async function placeOrder(code) {
   const amt = Number(tk.amount);
   if (!(amt > 0)) return toast("Enter an amount");
   if (!(await ensureWallet())) return;
-  if (C.fromStroops(S.balance) < amt + 1) return sheet({ icon: "info", title: "Add cash to trade", body: `Your demo wallet has ${fmt(C.fromStroops(S.balance))} XLM. Top it up from Friendbot on the You page.`, actions: [["Got it", "close"]] });
+  if (C.fromStroops(S.balance) < amt + 1) return sheet({ icon: "info", title: "Add cash to trade", body: `Your demo wallet has ${fmt(C.fromStroops(S.balance))} USDC. Get testnet USDC on the You page.`, actions: [["Got it", "close"]] });
   S.busy = true;
   const btn = $("#place"); if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spin"></span>Sending to Stellar testnet…`; }
   const price = livePrice(code);
@@ -615,7 +623,7 @@ async function placeOrder(code) {
     const r = await C.sendWrite(S.kp, "open_position", C.argsOpen(S.kp.publicKey(), code, tk.side, C.toStroops(amt), tk.lev, C.priceTo1e7(price), tk.slip));
     await Promise.all([refreshChain(), refreshWallet()]);
     const t = TEAMS[code];
-    sheet({ icon: "good", title: `You're ${tk.side} ${esc(t.name)}`, body: `${fmt(amt)} XLM at ${tk.lev}× · entry ${fmt(price)}. Your margin was supplied to Blend in the same transaction.`, kv: [["Position", "#" + r.result], ["Side", tk.side.toUpperCase()], ["Club address", C.CLUB_W[code]]], tx: r.hash, actions: [["Done", "close"], ["See portfolio", "#/portfolio"]] });
+    sheet({ icon: "good", title: `You're ${tk.side} ${esc(t.name)}`, body: `${fmt(amt)} USDC at ${tk.lev}× · entry ${fmt(price)}. Your margin was supplied to Blend in the same transaction.`, kv: [["Position", "#" + r.result], ["Side", tk.side.toUpperCase()], ["Club address", C.CLUB_W[code]]], tx: r.hash, actions: [["Done", "close"], ["See portfolio", "#/portfolio"]] });
   } catch (e) {
     guardSheet(e, code);
   } finally {
@@ -645,7 +653,7 @@ async function closePosition(id) {
     const x = r.result;
     const pnl = Number(x.pnl) / 1e7;
     sheet({ icon: pnl >= 0 ? "good" : "bad", title: "Position closed", body: "Margin was withdrawn from Blend with accrued interest and paid to your wallet.",
-      kv: [["Withdrawn from Blend", fmt(Number(x.withdrawn_from_blend) / 1e7, 7) + " XLM"], ["Blend interest", "+" + fmt(Number(x.blend_yield) / 1e7, 7) + " XLM"], ["PnL", (pnl >= 0 ? "+" : "") + fmt(pnl) + " XLM"], ["Payout", fmt(Number(x.payout) / 1e7, 7) + " XLM"], ["Exit price", fmt(Number(x.exit_price) / 1e7)]],
+      kv: [["Withdrawn from Blend", fmt(Number(x.withdrawn_from_blend) / 1e7, 7) + " USDC"], ["Blend interest", "+" + fmt(Number(x.blend_yield) / 1e7, 7) + " USDC"], ["PnL", (pnl >= 0 ? "+" : "") + fmt(pnl) + " USDC"], ["Payout", fmt(Number(x.payout) / 1e7, 7) + " USDC"], ["Exit price", fmt(Number(x.exit_price) / 1e7)]],
       tx: r.hash, actions: [["Done", "close"]] });
   } catch (e) { sheet({ icon: "bad", title: "Could not close", body: esc(String(e.message || e)).slice(0, 300) + " Your position is unchanged.", tx: e.hash, actions: [["Got it", "close"]] }); }
   finally { S.busy = false; render(); }
@@ -727,7 +735,7 @@ document.addEventListener("click", async (ev) => {
   if (el.dataset.guard) return guardCheck(el.dataset.guard);
   if (el.dataset.close) return closePosition(el.dataset.close);
   if (el.id === "place") return placeOrder(S.route.arg);
-  if (el.id === "refund" && S.kp) { await C.fundWithFriendbot(S.kp.publicKey()); await refreshWallet(); toast("Topped up"); return render(); }
+  if (el.id === "refund" && S.kp) { try { await C.fundDemoWalletUsdc(S.kp); } catch (e) { toast(e.message); } await refreshWallet(); toast("Balance: " + fmt(C.fromStroops(S.balance)) + " USDC"); return render(); }
   if (el.id === "newwallet") { localStorage.removeItem("ultron-demo-secret"); S.kp = null; try { await createDemoWallet(); } catch (e) { toast(e.message); } return render(); }
 });
 document.addEventListener("input", (ev) => {
@@ -739,14 +747,14 @@ function updateTicketNumbers() {
   if (S.route.page !== "club") return;
   const code = S.route.arg, tk = S.ticket, t = TEAMS[code];
   const btn = $("#place");
-  if (btn && !isPaused(code)) btn.textContent = `${tk.side === "long" ? "Long" : "Short"} ${t.name} · ${fmt(Number(tk.amount) || 0, 0)} XLM`;
+  if (btn && !isPaused(code)) btn.textContent = `${tk.side === "long" ? "Long" : "Short"} ${t.name} · ${fmt(Number(tk.amount) || 0, 0)} USDC`;
 }
 
 (async function boot() {
   loadWallet();
   render();
   if (landingAnchor()) setTimeout(() => scrollToAnchor(landingAnchor()), 50);
-  await Promise.all([refreshChain(), refreshWallet(), refreshFixtures().then((ok) => { if (ok) resetTimelineCache(); })]);
+  await Promise.all([refreshChain(), refreshWallet().then(ensureUsdc), refreshFixtures().then((ok) => { if (ok) resetTimelineCache(); })]);
   render();
   setInterval(() => { refreshFixtures().then((ok) => { if (ok) { resetTimelineCache(); const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement; if (!keep) render(); } }); }, 60000);
   setInterval(() => { document.querySelectorAll(".fxcd").forEach((el) => { const card = el.closest("[data-go]"); const c = card && (card.dataset.go || "").split("/")[2]; if (c && TEAMS[c]) el.textContent = koCountdown(TEAMS[c].next); }); }, 1000);

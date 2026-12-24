@@ -37,7 +37,7 @@ const S = {
 function parseRoute() {
   const h = location.hash.replace(/^#\/?/, "");
   const [page, arg] = h.split("/");
-  return { page: page || "markets", arg };
+  return { page: page || "landing", arg };
 }
 window.addEventListener("hashchange", () => { stopReplay(); const prev = S.route; S.route = parseRoute(); if (prev.page !== S.route.page || prev.arg !== S.route.arg) { S.cz = { zoom: null, level: 1 }; } render(); window.scrollTo(0, 0); });
 const go = (h) => { location.hash = h; };
@@ -107,7 +107,7 @@ function renderNav() {
   const links = [["markets", "Markets"], ["feed", "Feed"], ["portfolio", "Portfolio"], ["you", "You"]];
   const blend = S.chainErr ? "Blend: RPC error" : "Blend Yield Active";
   $("#nav").innerHTML = `
-    <a class="brand" href="#/markets"><span class="mark">U</span>ULTRON</a>
+    <a class="brand" href="#/"><span class="mark">U</span>ULTRON</a>
     <div class="links"><span class="nav-lens" aria-hidden="true"></span>${links.map(([k, l]) => `<button class="navlink ${pg === k || (pg === "club" && k === "markets") ? "on" : ""}" data-go="#/${k}">${l}</button>`).join("")}</div>
     <div class="searchwrap"><label class="search glass-inner"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="clubsearch" placeholder="Find a club" autocomplete="off" value="${esc(S.q)}" aria-label="Find a club"/></label><div class="searchres" id="searchres" hidden></div></div>
     <div class="spacer"></div>
@@ -170,7 +170,8 @@ function render() {
   captureLenses();
   renderNav();
   const { page, arg } = S.route;
-  if (page === "club" && TEAMS[arg]) renderClub(arg);
+  if (page === "landing") renderLanding();
+  else if (page === "club" && TEAMS[arg]) renderClub(arg);
   else if (page === "portfolio") renderPortfolio();
   else if (page === "feed") renderFeed();
   else if (page === "you") renderYou();
@@ -261,19 +262,20 @@ function fixtureChip(code) {
   </button>`;
 }
 
-function renderMarkets() {
+function renderLanding() {
   const hero = TEAMS[S.hero] ? S.hero : "ARS";
   const ht = TEAMS[hero];
-  const leagues = ["All", ...new Set(MD.teams.map((x) => x.league))];
-  const list = CODES.filter((c) => S.league === "All" || TEAMS[c].league === S.league);
-  const fx = [...CODES].sort((a, b) => (TEAMS[a].next?.ko || 0) - (TEAMS[b].next?.ko || 0));
   app.innerHTML = `
-  <section class="hero" style="margin-bottom:28px">
-    <div class="panel glass">
+  <section class="hero landing-hero">
+    <div class="panel glass landing-copy">
       <div class="kicker">Stellar testnet · Protocol 30</div>
       <h1>Every football club has a price.<br/>Go long or short.</h1>
-      <p class="muted" style="max-width:520px;line-height:1.5">Results move it. Think a club will do well, go long. Think it won't, go short. Your margin sits in Blend and earns yield between matchdays.</p>
-      <div class="badges">
+      <p class="muted" style="max-width:520px;line-height:1.55">Results move it. Think a club will do well, go long. Think it won't, go short. Your margin sits in Blend and earns yield between matchdays.</p>
+      <div class="row-actions" style="margin-top:20px">
+        <button class="btn primary" data-go="#/markets">Launch app</button>
+        <button class="btn" data-go="#/club/${hero}">Trade $${hero}</button>
+      </div>
+      <div class="badges" style="margin-top:20px">
         <span class="chip glass-inner"><span class="dot"></span>Live contract ${short(C.CONTRACT, 5)}</span>
         <span class="chip glass-inner">CAP-84 club addresses (W…)</span>
         <span class="chip glass-inner">Dual-oracle match guard</span>
@@ -284,15 +286,47 @@ function renderMarkets() {
         <div class="stat glass-inner"><span class="muted" style="font-size:12px">Collateral</span><b>XLM</b></div>
       </div>
     </div>
-    <div class="panel glass" data-go="#/club/${hero}" style="cursor:pointer">
-      <div class="clubhead">${crest(ht.crest)}<div><div class="ticker">$${hero}</div><div class="muted" style="font-size:12px">${esc(ht.name)} · ${esc(ht.league)}</div></div>
-        <div style="margin-left:auto;text-align:right">${pctHTML(changePct(hero, "w"))}<div class="muted" style="font-size:12px">this week</div></div></div>
-      <div class="pricebig" style="margin-top:14px">${fmt(livePrice(hero))}</div>
-      ${spark(seriesOf(hero, "m"), 400, 120)}
-      <div class="muted" style="font-size:12.5px">Next: v ${esc(ht.next?.opp || "")} · ${Math.round((ht.next?.pw || 0) * 100)}% to win</div>
-      <div class="row-actions"><button class="btn long" data-trade="${hero}:long">Long $${hero}</button><button class="btn short" data-trade="${hero}:short">Short $${hero}</button></div>
+    <div class="panel glass landing-board">
+      <div class="clubhead" data-go="#/club/${hero}" style="cursor:pointer">${crest(ht.crest)}<div><div class="ticker">$${hero}</div><div class="muted" style="font-size:12px">${esc(ht.name)} · ${esc(ht.league)}</div></div>
+        <div style="margin-left:auto;text-align:right"><div class="mono" style="font-size:20px;font-weight:700">${fmt(livePrice(hero))}</div><div style="font-size:12px">${pctHTML(changePct(hero, "w"))} <span class="muted">this week</span></div></div></div>
+      ${spark(seriesOf(hero, "m"), 420, 86)}
+      <div class="muted" style="font-size:12px;margin:4px 0 10px">Pick a club to open its live match-band chart</div>
+      <div class="lgrid">${CODES.map((c) => {
+        const tm = TEAMS[c];
+        const ch = changePct(c, "w");
+        return `<button class="ltile" data-go="#/club/${c}">
+          <span class="lt-top">${crest(tm.crest, "sm")}<b>$${c}</b>${isPaused(c) ? "<span class=\"tag D\">PAUSED</span>" : ""}</span>
+          <span class="lt-name muted">${esc(tm.name)}</span>
+          <span class="lt-px mono">${fmt(livePrice(c))} <small class="${ch >= 0 ? "up" : "down"}">${ch >= 0 ? "+" : ""}${fmt(ch)}%</small></span>
+        </button>`;
+      }).join("")}</div>
     </div>
   </section>
+  <section class="lsteps">
+    <div class="panel glass">
+      <div class="kicker">Protocol 30 · CAP-84</div>
+      <h3>One W… address per club</h3>
+      <p class="muted">Every club has its own Stellar Protocol 30 muxed contract address so deposits route straight to the right club market on-chain.</p>
+    </div>
+    <div class="panel glass">
+      <div class="kicker">Blend v2 · Live testnet pool</div>
+      <h3>Idle margin earns yield</h3>
+      <p class="muted">Between matchdays your XLM collateral supplies the live Blend v2 pool (${short(C.BLEND_POOL, 4)}) and unwinds automatically when you close.</p>
+    </div>
+    <div class="panel glass">
+      <div class="kicker">On-chain safety</div>
+      <h3>Dual-oracle match guard</h3>
+      <p class="muted">Two independent match reporters must agree before settlement. If they disagree, the club auto-pauses on-chain until resolved.</p>
+    </div>
+  </section>`;
+}
+
+function renderMarkets() {
+  const hero = TEAMS[S.hero] ? S.hero : "ARS";
+  const leagues = ["All", ...new Set(MD.teams.map((x) => x.league))];
+  const list = CODES.filter((c) => S.league === "All" || TEAMS[c].league === S.league);
+  const fx = [...CODES].sort((a, b) => (TEAMS[a].next?.ko || 0) - (TEAMS[b].next?.ko || 0));
+  app.innerHTML = `
   <section class="herochart">
     ${heroHead(hero, "hero")}
     ${chartBlockHTML("hero-chart", 400)}

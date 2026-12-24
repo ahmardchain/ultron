@@ -89,6 +89,7 @@ async function refreshWallet() {
     S.balance = await C.usdcBalance(S.kp.publicKey());
     S.positions = await C.loadTraderPositions(S.kp.publicKey());
   } catch (e) { console.warn(e); }
+  syncHeaderBalance();
 }
 
 async function refreshChain() {
@@ -146,6 +147,14 @@ const koHTML = (nx) => nx && nx.ko ? `${esc(koWhen(nx))}<span class="kocd" data-
 const matchDay = (r) => new Date(r.ko || r.t).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
 
+const DEMO_TIP = "Create a demo wallet in one click: 1,000 testnet USDC from the Blend testnet faucet, plus Friendbot XLM for fees";
+
+// Header balance: always mirrors S.balance, even when a full render is skipped (e.g. while typing in the ticket).
+function syncHeaderBalance() {
+  const el = document.querySelector("#nav .walletbtn .mono");
+  if (el && S.kp) el.textContent = `${fmt(C.fromStroops(S.balance))} USDC`;
+}
+
 function renderNav() {
   const pg = S.route.page;
   document.body.classList.toggle("is-landing", pg === "landing");
@@ -176,7 +185,7 @@ function renderNav() {
     <a class="chip glass-inner blendchip" href="${C.EXPLORER_CONTRACT(C.BLEND_POOL)}" target="_blank" rel="noopener" title="Blend testnet pool ${C.BLEND_POOL}"><span class="dot"></span><span class="lbl">${blend} · ${short(C.BLEND_POOL, 4)}</span></a>
     ${S.kp
       ? `<button class="btn sm walletbtn" data-go="#/you"><span class="mono">${fmt(C.fromStroops(S.balance))} USDC</span></button>`
-      : `<button class="btn sm primary" data-demo>Try demo wallet</button>`}
+      : `<button class="btn sm primary" data-demo title="${DEMO_TIP}">Try demo wallet</button>`}
   `;
   $("#tabbar").innerHTML = `<span class="lens" aria-hidden="true"></span>` + links.map(([k, l]) => `<button class="${pg === k || (pg === "club" && k === "markets") ? "on" : ""}" data-go="#/${k}">${l}</button>`).join("");
 }
@@ -460,9 +469,9 @@ function ticketHTML(code) {
       <input type="range" id="lev" min="1" max="30" value="${tk.lev}"/></div>
     <div class="field glass-inner" style="padding:8px 14px">
       <div class="kv"><span>Entry price</span><span class="mono">${fmt(price)}</span></div>
-      <div class="kv"><span>Position size</span><span class="mono">${fmt(amt * tk.lev)} USDC</span></div>
-      <div class="kv"><span>If they win</span><span class="mono ${move(nx.win || 0) >= 0 ? "up" : "down"}">${move(nx.win || 0) >= 0 ? "+" : ""}${fmt(move(nx.win || 0))} USDC</span></div>
-      <div class="kv"><span>If they lose</span><span class="mono ${move(nx.lose || 0) >= 0 ? "up" : "down"}">${move(nx.lose || 0) >= 0 ? "+" : ""}${fmt(move(nx.lose || 0))} USDC</span></div>
+      <div class="kv"><span>Position size</span><span class="mono" id="tk-size">${fmt(amt * tk.lev)} USDC</span></div>
+      <div class="kv"><span>If they win</span><span class="mono ${move(nx.win || 0) >= 0 ? "up" : "down"}" id="tk-win">${move(nx.win || 0) >= 0 ? "+" : ""}${fmt(move(nx.win || 0))} USDC</span></div>
+      <div class="kv"><span>If they lose</span><span class="mono ${move(nx.lose || 0) >= 0 ? "up" : "down"}" id="tk-lose">${move(nx.lose || 0) >= 0 ? "+" : ""}${fmt(move(nx.lose || 0))} USDC</span></div>
       <div class="kv"><span>Max slippage</span><span class="mono">${(tk.slip / 100).toFixed(1)}%</span></div>
     </div>
     <div class="field"><button class="btn block ${side}" id="place" ${paused ? "disabled" : ""}>${paused ? "Trading is paused" : `${side === "long" ? "Long" : "Short"} ${esc(t.name)} · ${fmt(amt, 0)} USDC`}</button></div>
@@ -553,7 +562,7 @@ function renderPortfolio() {
   const margin = open.reduce((a, p) => a + Number(p.collateral) / 1e7, 0);
   const pnl = open.reduce((a, p) => a + pnlEstimate(p).pnl, 0);
   app.innerHTML = `
-  <div class="section-title" style="margin-top:0"><h2>Portfolio</h2>${S.kp ? `<span class="chip glass-inner mono">${short(S.kp.publicKey(), 6)}</span>` : `<button class="btn sm primary" data-demo>Try demo wallet</button>`}</div>
+  <div class="section-title" style="margin-top:0"><h2>Portfolio</h2>${S.kp ? `<span class="chip glass-inner mono">${short(S.kp.publicKey(), 6)}</span>` : `<button class="btn sm primary" data-demo title="${DEMO_TIP}">Try demo wallet</button>`}</div>
   <section class="stats" style="grid-template-columns:repeat(4,1fr)">
     <div class="stat glass panel"><span class="muted" style="font-size:12px">Cash to trade</span><b>${fmt(C.fromStroops(S.balance))} USDC</b></div>
     <div class="stat glass panel"><span class="muted" style="font-size:12px">In open trades</span><b>${fmt(margin)} USDC</b></div>
@@ -748,6 +757,16 @@ function updateTicketNumbers() {
   const code = S.route.arg, tk = S.ticket, t = TEAMS[code];
   const btn = $("#place");
   if (btn && !isPaused(code)) btn.textContent = `${tk.side === "long" ? "Long" : "Short"} ${t.name} · ${fmt(Number(tk.amount) || 0, 0)} USDC`;
+  const amt = Number(tk.amount) || 0;
+  const size = amt * tk.lev;
+  const sz = $("#tk-size"); if (sz) sz.textContent = `${fmt(size)} USDC`;
+  const nx = t.next || {};
+  const mv = (pct) => size * (pct / 100) * (tk.side === "long" ? 1 : -1);
+  for (const [sel, v] of [["#tk-win", mv(nx.win || 0)], ["#tk-lose", mv(nx.lose || 0)]]) {
+    const el = $(sel); if (!el) continue;
+    el.textContent = `${v >= 0 ? "+" : ""}${fmt(v)} USDC`;
+    el.classList.toggle("up", v >= 0); el.classList.toggle("down", v < 0);
+  }
 }
 
 (async function boot() {
@@ -758,5 +777,5 @@ function updateTicketNumbers() {
   render();
   setInterval(() => { refreshFixtures().then((ok) => { if (ok) { resetTimelineCache(); const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement; if (!keep) render(); } }); }, 60000);
   setInterval(() => { document.querySelectorAll(".fxcd").forEach((el) => { const card = el.closest("[data-go]"); const c = card && (card.dataset.go || "").split("/")[2]; if (c && TEAMS[c]) el.textContent = koCountdown(TEAMS[c].next); }); }, 1000);
-  setInterval(async () => { if (S.busy) return; await refreshChain(); { const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement; if (!keep) render(); } }, 20000);
+  setInterval(async () => { if (S.busy) return; await Promise.all([refreshChain(), refreshWallet()]); syncHeaderBalance(); { const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement; if (!keep) render(); } }, 20000);
 })();

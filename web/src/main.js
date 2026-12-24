@@ -464,6 +464,8 @@ function ticketHTML(code) {
   const nx = t.next || {};
   const club = S.clubs[code];
   const paused = isPaused(code);
+  const locked = isKickoffLocked(code);
+  const blocked = paused || locked;
   return `<aside class="ticket panel glass" id="ticket">
     <div class="seg ${side}" style="--n:2;--i:${side === "long" ? 0 : 1}"><div class="thumb"></div>
       <button class="${side === "long" ? "on" : ""}" data-side="long">LONG ↑</button>

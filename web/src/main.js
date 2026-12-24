@@ -104,6 +104,24 @@ const crest = (src, cls = "") => src ? `<img class="crest ${cls}" src="/${esc(sr
 
 function renderNav() {
   const pg = S.route.page;
+  document.body.classList.toggle("is-landing", pg === "landing");
+  if (pg === "landing") {
+    $("#nav").innerHTML = `
+      <a class="brand" href="#/"><span class="mark">U</span>ULTRON</a>
+      <div class="lp-links">
+        <a class="navlink" href="#lp-clubs">Clubs</a>
+        <a class="navlink" href="#lp-how">How it works</a>
+        <a class="navlink" href="#lp-verify">On-chain</a>
+        <a class="navlink" href="https://github.com/ahmardchain/ultron" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn sm primary" data-go="#/markets">Launch app →</button>
+    `;
+    $("#tabbar").innerHTML = "";
+    $("#tabbar").style.display = "none";
+    return;
+  }
+  $("#tabbar").style.display = "";
   const links = [["markets", "Markets"], ["feed", "Feed"], ["portfolio", "Portfolio"], ["you", "You"]];
   const blend = S.chainErr ? "Blend: RPC error" : "Blend Yield Active";
   $("#nav").innerHTML = `
@@ -263,61 +281,98 @@ function fixtureChip(code) {
 }
 
 function renderLanding() {
-  const hero = TEAMS[S.hero] ? S.hero : "ARS";
+  const hero = "ARS";
   const ht = TEAMS[hero];
+  const nx = ht.next || {};
+  const lp = livePrice(hero);
+  const wPx = lp * (1 + (nx.win || 1.98) / 100);
+  const dPx = lp * (1 + (nx.draw || -2.33) / 100);
+  const lPx = lp * (1 + (nx.lose || -6.45) / 100);
   app.innerHTML = `
-  <section class="hero landing-hero">
-    <div class="panel glass landing-copy">
-      <div class="kicker">Stellar testnet · Protocol 30</div>
-      <h1>Every football club has a price.<br/>Go long or short.</h1>
-      <p class="muted" style="max-width:520px;line-height:1.55">Results move it. Think a club will do well, go long. Think it won't, go short. Your margin sits in Blend and earns yield between matchdays.</p>
-      <div class="row-actions" style="margin-top:20px">
-        <button class="btn primary" data-go="#/markets">Launch app</button>
-        <button class="btn" data-go="#/club/${hero}">Trade $${hero}</button>
+  <section class="lp-hero">
+    <div class="lp-left">
+      <div class="lp-kicker"><span class="dot"></span>Built on Stellar Protocol 30 · Blend v2</div>
+      <h1 class="lp-h1">Every football club has a price.<br/>Go long or short.</h1>
+      <p class="lp-sub muted">A continuous football club market on Stellar. Back clubs you think will win, short clubs you think will slip, and earn live Blend v2 yield on idle XLM margin between matchdays.</p>
+      <div class="lp-ctas">
+        <button class="btn primary lp-cta-main" data-go="#/markets">Launch app →</button>
+        <a class="btn" href="${C.EXPLORER_CONTRACT(C.CONTRACT)}" target="_blank" rel="noopener">View contract</a>
       </div>
-      <div class="badges" style="margin-top:20px">
-        <span class="chip glass-inner"><span class="dot"></span>Live contract ${short(C.CONTRACT, 5)}</span>
-        <span class="chip glass-inner">CAP-84 club addresses (W…)</span>
-        <span class="chip glass-inner">Dual-oracle match guard</span>
-      </div>
-      <div class="stats">
-        <div class="stat glass-inner"><span class="muted" style="font-size:12px">Clubs</span><b>8</b></div>
-        <div class="stat glass-inner"><span class="muted" style="font-size:12px">Max leverage</span><b>30×</b></div>
-        <div class="stat glass-inner"><span class="muted" style="font-size:12px">Collateral</span><b>XLM</b></div>
+      <div class="lp-metrics">
+        <div><b>8</b><span class="muted">Top European clubs</span></div>
+        <div><b>30×</b><span class="muted">Max leverage</span></div>
+        <div><b>CAP-84</b><span class="muted">W… club addresses</span></div>
+        <div><b>Blend v2</b><span class="muted">Idle margin yield</span></div>
       </div>
     </div>
-    <div class="panel glass landing-board">
-      <div class="clubhead" data-go="#/club/${hero}" style="cursor:pointer">${crest(ht.crest)}<div><div class="ticker">$${hero}</div><div class="muted" style="font-size:12px">${esc(ht.name)} · ${esc(ht.league)}</div></div>
-        <div style="margin-left:auto;text-align:right"><div class="mono" style="font-size:20px;font-weight:700">${fmt(livePrice(hero))}</div><div style="font-size:12px">${pctHTML(changePct(hero, "w"))} <span class="muted">this week</span></div></div></div>
-      ${spark(seriesOf(hero, "m"), 420, 86)}
-      <div class="muted" style="font-size:12px;margin:4px 0 10px">Pick a club to open its live match-band chart</div>
-      <div class="lgrid">${CODES.map((c) => {
-        const tm = TEAMS[c];
-        const ch = changePct(c, "w");
-        return `<button class="ltile" data-go="#/club/${c}">
-          <span class="lt-top">${crest(tm.crest, "sm")}<b>$${c}</b>${isPaused(c) ? "<span class=\"tag D\">PAUSED</span>" : ""}</span>
-          <span class="lt-name muted">${esc(tm.name)}</span>
-          <span class="lt-px mono">${fmt(livePrice(c))} <small class="${ch >= 0 ? "up" : "down"}">${ch >= 0 ? "+" : ""}${fmt(ch)}%</small></span>
-        </button>`;
-      }).join("")}</div>
+    <div class="lp-preview panel glass" data-go="#/club/${hero}" style="cursor:pointer">
+      <div class="lp-prev-top">
+        <div class="clubhead">${crest(ht.crest)}<div><div class="ticker">$${hero}</div><div class="muted" style="font-size:12px">${esc(ht.name)} · ${esc(ht.league)}</div></div></div>
+        <div style="text-align:right"><div class="mono" style="font-size:26px;font-weight:700;letter-spacing:-.02em">${fmt(lp)}</div><div style="font-size:12px">${pctHTML(changePct(hero, "w"))} <span class="muted">this week</span></div></div>
+      </div>
+      ${spark(seriesOf(hero, "m"), 460, 128)}
+      <div class="lp-fork-row">
+        <span class="muted" style="font-size:12px">Next: v ${esc(nx.opp || "Crystal Palace")}</span>
+        <div class="lp-outcomes">
+          <span class="mono up">WIN ${fmt(wPx)}</span>
+          <span class="mono" style="color:#F59E0B">DRAW ${fmt(dPx)}</span>
+          <span class="mono down">LOSE ${fmt(lPx)}</span>
+        </div>
+      </div>
+      <div class="row-actions" style="margin-top:14px">
+        <button class="btn long" data-trade="${hero}:long">Long $${hero}</button>
+        <button class="btn short" data-trade="${hero}:short">Short $${hero}</button>
+      </div>
     </div>
   </section>
-  <section class="lsteps">
-    <div class="panel glass">
-      <div class="kicker">Protocol 30 · CAP-84</div>
-      <h3>One W… address per club</h3>
-      <p class="muted">Every club has its own Stellar Protocol 30 muxed contract address so deposits route straight to the right club market on-chain.</p>
+
+  <section class="lp-sec" id="lp-clubs">
+    <div class="lp-sechead">
+      <div><div class="kicker">Live Stellar testnet prices</div><h2>Eight clubs, continuously priced</h2></div>
+      <button class="btn sm" data-go="#/markets">Open full chart →</button>
     </div>
-    <div class="panel glass">
-      <div class="kicker">Blend v2 · Live testnet pool</div>
-      <h3>Idle margin earns yield</h3>
-      <p class="muted">Between matchdays your XLM collateral supplies the live Blend v2 pool (${short(C.BLEND_POOL, 4)}) and unwinds automatically when you close.</p>
+    <div class="lp-clubstrip">${CODES.map((c) => {
+      const tm = TEAMS[c];
+      const ch = changePct(c, "w");
+      return `<button class="lp-club" data-go="#/club/${c}">
+        <span class="lt-top">${crest(tm.crest, "sm")}<b>$${c}</b>${isPaused(c) ? "<span class=\"tag D\">PAUSED</span>" : ""}</span>
+        <span class="muted" style="font-size:12px">${esc(tm.name)}</span>
+        <span class="mono" style="font-size:18px;font-weight:700;margin-top:6px">${fmt(livePrice(c))}</span>
+        <span class="mono ${ch >= 0 ? "up" : "down"}" style="font-size:12px">${ch >= 0 ? "+" : ""}${fmt(ch)}% this week</span>
+      </button>`;
+    }).join("")}</div>
+  </section>
+
+  <section class="lp-sec" id="lp-how">
+    <div class="lp-sechead">
+      <div><div class="kicker">Under the hood</div><h2>Why Ultron only works on Stellar</h2></div>
     </div>
-    <div class="panel glass">
-      <div class="kicker">On-chain safety</div>
-      <h3>Dual-oracle match guard</h3>
-      <p class="muted">Two independent match reporters must agree before settlement. If they disagree, the club auto-pauses on-chain until resolved.</p>
+    <div class="lsteps">
+      <div class="panel glass">
+        <div class="kicker">01 · Protocol 30 (CAP-84)</div>
+        <h3>One W… address per club</h3>
+        <p class="muted">Each club has its own muxed Soroban contract address. Deposits route directly to that club market without extra routing hops.</p>
+      </div>
+      <div class="panel glass">
+        <div class="kicker">02 · Blend v2 live pool</div>
+        <h3>Idle margin earns yield</h3>
+        <p class="muted">Between matchdays, XLM collateral supplies the live Blend v2 testnet pool (${short(C.BLEND_POOL, 4)}) and unwinds automatically when you close.</p>
+      </div>
+      <div class="panel glass">
+        <div class="kicker">03 · Dual-oracle guard</div>
+        <h3>Disagreement pauses the club</h3>
+        <p class="muted">Two independent match reporters must agree before settlement. A conflicting score auto-pauses that club on-chain (live on $MCI right now).</p>
+      </div>
     </div>
+  </section>
+
+  <section class="lp-sec lp-verify panel glass" id="lp-verify">
+    <div>
+      <div class="kicker">Verified on Stellar Testnet</div>
+      <h2 style="margin:6px 0 8px">Every price and trade settles on-chain.</h2>
+      <p class="muted" style="margin:0;max-width:560px;line-height:1.5">Contract <a class="mono" target="_blank" rel="noopener" href="${C.EXPLORER_CONTRACT(C.CONTRACT)}">${C.CONTRACT}</a> · Blend pool <a class="mono" target="_blank" rel="noopener" href="${C.EXPLORER_CONTRACT(C.BLEND_POOL)}">${short(C.BLEND_POOL, 6)}</a></p>
+    </div>
+    <button class="btn primary lp-cta-main" data-go="#/markets">Launch Ultron →</button>
   </section>`;
 }
 

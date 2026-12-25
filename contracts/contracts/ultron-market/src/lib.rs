@@ -52,6 +52,8 @@ pub const MAX_FUTURE_SKEW: u64 = 300;
 /// TTL_THRESHOLD. ~17,280 ledgers/day, so 535,680 is ~31 days and 267,840 ~15.5 days.
 pub const TTL_THRESHOLD: u32 = 267_840;
 pub const TTL_EXTEND_TO: u32 = 535_680;
+/// Bound on scheduled pre-match odds (bps).
+pub const MAX_ODDS_BPS: i128 = 5_000;
 
 // ---------------------------------------------------------------- Blend pool interface
 #[contracttype]
@@ -162,6 +164,9 @@ pub enum Error {
     InsufficientReserve = 20,
     /// Match is in progress (ledger timestamp >= club.next_kickoff_ts); trading locked until settlement.
     MatchInProgress = 21,
+    /// schedule_match odds are out of range: needs match_id != 0, win_bps in 1..=5000,
+    /// lose_bps in -5000..=-1, draw_bps in -5000..=5000.
+    InvalidOdds = 22,
 }
 
 #[contracttype]
@@ -178,6 +183,14 @@ pub struct Club {
     pub matches_settled: u32,
     /// Unix timestamp (seconds) when the next match kicks off; 0 means no active lock.
     pub next_kickoff_ts: u64,
+    /// ESPN event id of the scheduled next match; 0 means the lock is not bound to a match id
+    /// (legacy `set_next_kickoff`), so any settlement of this club clears it.
+    pub next_match_id: u64,
+    /// Pre-match price move (bps) stored by `schedule_match` for a win / draw / loss.
+    /// All zero means no scheduled odds: settlement falls back to the goal-margin formula.
+    pub next_win_bps: i128,
+    pub next_draw_bps: i128,
+    pub next_lose_bps: i128,
 }
 
 #[contracttype]
@@ -450,6 +463,10 @@ impl UltronMarket {
                     paused: false,
                     matches_settled: 0,
                     next_kickoff_ts: 0,
+                    next_match_id: 0,
+                    next_win_bps: 0,
+                    next_draw_bps: 0,
+                    next_lose_bps: 0,
                 },
             );
         }
@@ -683,9 +700,15 @@ impl UltronMarket {
         if p.side == Side::Short {
             pnl = -pnl;
         }
-        // Loss cannot exceed margin.
+        // Symmetric cap: neither loss nor profit can exceed the margin (±100%).
+        // Without the profit cap, a Long + Short straddle at high leverage is risk-free:
+        // the winning leg gains collateral * leverage * move while the losing leg loses at most
+        // its collateral, and the difference is drained from the house reserve.
         if pnl < -p.collateral {
             pnl = -p.collateral;
+        }
+        if pnl > p.collateral {
+            pnl = p.collateral;
         }
         // Profit is paid from net trader losses (house_pnl) plus the house reserve,
         // and never more than the contract holds beyond this margin. A winner who
@@ -831,10 +854,24 @@ impl UltronMarket {
                     return Ok(OracleOutcome::ConflictPaused);
                 }
                 // Both oracles agree: deterministic price update.
-                // Win: +4% +1% per extra goal of margin. Draw: -1%. Loss: -4% -1% per extra goal.
                 let gf = goals_for as i128;
                 let ga = goals_against as i128;
-                let change_bps: i128 = if gf > ga {
+                // The scheduled match pays exactly the pre-match odds stored by schedule_match.
+                let scheduled = c.next_match_id != 0
+                    && match_id == c.next_match_id
+                    && c.next_win_bps > 0
+                    && c.next_lose_bps < 0;
+                let change_bps: i128 = if scheduled {
+                    if gf > ga {
+                        c.next_win_bps
+                    } else if gf == ga {
+                        c.next_draw_bps
+                    } else {
+                        c.next_lose_bps
+                    }
+                } else if gf > ga {
+                    // Fallback for unscheduled / historical matches:
+                    // Win: +4% +1% per extra goal of margin. Draw: -1%. Loss: -4% -1% per extra goal.
                     400 + 100 * (gf - ga - 1)
                 } else if gf == ga {
                     -100
@@ -848,7 +885,16 @@ impl UltronMarket {
                 }
                 c.price = new_price;
                 c.matches_settled += 1;
-                c.next_kickoff_ts = 0;
+                // Only the scheduled match (or any match, when the lock is not bound to a match id)
+                // unlocks trading. A late settlement of an older match must not reopen a club
+                // whose newer scheduled match is live.
+                if c.next_match_id == 0 || match_id == c.next_match_id {
+                    c.next_kickoff_ts = 0;
+                    c.next_match_id = 0;
+                    c.next_win_bps = 0;
+                    c.next_draw_bps = 0;
+                    c.next_lose_bps = 0;
+                }
                 save_club(&env, &c);
                 let s = Settlement {
                     match_id,
@@ -900,11 +946,18 @@ impl UltronMarket {
     /// Schedules (or clears with 0) the next match kickoff timestamp for a club.
     /// Once ledger timestamp >= next_kickoff_ts, opens and closes reject with MatchInProgress
     /// until 2-of-2 oracle consensus settles the match and resets next_kickoff_ts to 0.
+    /// Does not bind the lock to a match id or store odds: it clears next_match_id and the
+    /// scheduled odds, so any settlement unlocks the club and the goal-margin formula applies.
+    /// Use `schedule_match` to bind the lock to a match id and store pre-match odds.
     pub fn set_next_kickoff(env: Env, club_id: u32, kickoff_ts: u64) -> Result<(), Error> {
         let cfg = config(&env)?;
         cfg.admin.require_auth();
         let mut c = club(&env, club_id)?;
         c.next_kickoff_ts = kickoff_ts;
+        c.next_match_id = 0;
+        c.next_win_bps = 0;
+        c.next_draw_bps = 0;
+        c.next_lose_bps = 0;
         save_club(&env, &c);
         bump_instance(&env);
         bump(&env, &DataKey::Club(club_id));
@@ -912,7 +965,54 @@ impl UltronMarket {
         Ok(())
     }
 
-        pub fn set_max_oi(env: Env, club_id: u32, max_oi: i128) -> Result<(), Error> {
+    /// Schedules the next match for a club with its id, kickoff and pre-match odds (bps).
+    /// kickoff_ts = 0 clears the schedule (match id and odds too).
+    /// Odds: win_bps in 1..=5000, lose_bps in -5000..=-1, draw_bps in -5000..=5000.
+    /// When both oracles settle `match_id`, the price moves by win/draw/lose bps for that result,
+    /// and only that match id clears the kickoff lock.
+    pub fn schedule_match(
+        env: Env,
+        club_id: u32,
+        match_id: u64,
+        kickoff_ts: u64,
+        win_bps: i128,
+        draw_bps: i128,
+        lose_bps: i128,
+    ) -> Result<(), Error> {
+        let cfg = config(&env)?;
+        cfg.admin.require_auth();
+        let mut c = club(&env, club_id)?;
+        if kickoff_ts == 0 {
+            c.next_kickoff_ts = 0;
+            c.next_match_id = 0;
+            c.next_win_bps = 0;
+            c.next_draw_bps = 0;
+            c.next_lose_bps = 0;
+        } else {
+            if match_id == 0
+                || win_bps <= 0
+                || win_bps > MAX_ODDS_BPS
+                || lose_bps >= 0
+                || lose_bps < -MAX_ODDS_BPS
+                || draw_bps < -MAX_ODDS_BPS
+                || draw_bps > MAX_ODDS_BPS
+            {
+                return Err(Error::InvalidOdds);
+            }
+            c.next_kickoff_ts = kickoff_ts;
+            c.next_match_id = match_id;
+            c.next_win_bps = win_bps;
+            c.next_draw_bps = draw_bps;
+            c.next_lose_bps = lose_bps;
+        }
+        save_club(&env, &c);
+        bump_instance(&env);
+        bump(&env, &DataKey::Club(club_id));
+        KickoffScheduled { club_id, next_kickoff_ts: kickoff_ts }.publish(&env);
+        Ok(())
+    }
+
+    pub fn set_max_oi(env: Env, club_id: u32, max_oi: i128) -> Result<(), Error> {
         let cfg = config(&env)?;
         cfg.admin.require_auth();
         let mut c = club(&env, club_id)?;

@@ -29,7 +29,7 @@ npm run preview
 
 # contract
 cd contracts
-cargo test         # 21 tests
+cargo test         # 25 tests on branch fix/payout-and-schedule-guards (21 on main)
 stellar contract build
 
 # verify the live testnet deployment (expect "34 passed, 0 failed")

@@ -12,6 +12,29 @@ const fmtPnl = (n, d = 2) => { const v = Number(n) || 0; const z = Math.abs(v) <
 const fmt = (n, d = 2) => Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const short = (a, n = 6) => (a ? a.slice(0, n) + "…" + a.slice(-4) : "");
 const TEAMS = Object.fromEntries(MD.teams.map((t) => [t.code, t]));
+// Modeled Win/Draw/Lose moves from market-data.json, kept as the fallback when the contract has no scheduled odds.
+const MODEL_MOVES = Object.fromEntries(MD.teams.map((t) => [t.code, { win: t.next?.win, draw: t.next?.draw, lose: t.next?.lose }]));
+// Show the price moves the contract will actually settle at: on-chain schedule_match odds when set.
+function syncOutcomeMoves() {
+  for (const [code, t] of Object.entries(TEAMS)) {
+    if (!t.next) continue;
+    const o = C.outcomeBps(S.clubs?.[code], MODEL_MOVES[code]);
+    t.next.win = Number(o.win) / 100;
+    t.next.draw = Number(o.draw) / 100;
+    t.next.lose = Number(o.lose) / 100;
+    t.next.oddsSource = o.source;
+  }
+}
+// Ticket preview PnL (USDC) for a new position opened now at the live price, using the contract's exact integer math and ±margin cap.
+function ticketOutcomePnl(code, bps) {
+  const tk = S.ticket;
+  const coll = BigInt(Math.round((Number(tk.amount) || 0) * 1e7));
+  const entry = S.clubs[code]?.price ? BigInt(S.clubs[code].price) : BigInt(Math.round(livePrice(code) * 1e7));
+  return Number(C.pnlForMove(coll, tk.lev, entry, bps, tk.side === "short")) / 1e7;
+}
+function ticketOutcomes(code) {
+  return C.outcomeBps(S.clubs[code], MODEL_MOVES[code]);
+}
 const CODES = MD.teams.map((t) => t.code);
 const ID2CODE = Object.fromEntries(Object.entries(C.CLUB_ID).map(([k, v]) => [v, k]));
 
@@ -105,6 +128,7 @@ async function refreshChain() {
     try { S.blendReserve = await C.blendUsdcReserve(); } catch { S.blendReserve = null; }
     S.chainErr = null;
   } catch (e) { S.chainErr = String(e.message || e); }
+  syncOutcomeMoves();
 }
 const livePrice = (code) => S.clubs[code] ? Number(S.clubs[code].price) / 1e7 : TEAMS[code].price;
 const isPaused = (code) => !!(S.clubs[code]?.paused || S.config?.paused);
@@ -462,7 +486,8 @@ function ticketHTML(code) {
   const price = livePrice(code);
   const side = tk.side;
   const amt = Number(tk.amount) || 0;
-  const move = (pct) => amt * tk.lev * (pct / 100) * (side === "long" ? 1 : -1);
+  const oc = ticketOutcomes(code);
+  const move = (bps) => ticketOutcomePnl(code, bps);
   const nx = t.next || {};
   const club = S.clubs[code];
   const paused = isPaused(code);
@@ -480,8 +505,9 @@ function ticketHTML(code) {
     <div class="field glass-inner" style="padding:8px 14px">
       <div class="kv"><span>Entry price</span><span class="mono">${fmt(price)}</span></div>
       <div class="kv"><span>Position size</span><span class="mono" id="tk-size">${fmt(amt * tk.lev)} USDC</span></div>
-      <div class="kv"><span>If they win</span><span class="mono ${move(nx.win || 0) >= 0 ? "up" : "down"}" id="tk-win">${move(nx.win || 0) >= 0 ? "+" : ""}${fmt(move(nx.win || 0))} USDC</span></div>
-      <div class="kv"><span>If they lose</span><span class="mono ${move(nx.lose || 0) >= 0 ? "up" : "down"}" id="tk-lose">${move(nx.lose || 0) >= 0 ? "+" : ""}${fmt(move(nx.lose || 0))} USDC</span></div>
+      <div class="kv"><span>If they win</span><span class="mono ${move(oc.win) >= 0 ? "up" : "down"}" id="tk-win">${move(oc.win) >= 0 ? "+" : ""}${fmt(move(oc.win))} USDC</span></div>
+      <div class="kv"><span>If they draw</span><span class="mono ${move(oc.draw) >= 0 ? "up" : "down"}" id="tk-draw">${move(oc.draw) >= 0 ? "+" : ""}${fmt(move(oc.draw))} USDC</span></div>
+      <div class="kv"><span>If they lose</span><span class="mono ${move(oc.lose) >= 0 ? "up" : "down"}" id="tk-lose">${move(oc.lose) >= 0 ? "+" : ""}${fmt(move(oc.lose))} USDC</span></div>
       <div class="kv"><span>Max slippage</span><span class="mono">${(tk.slip / 100).toFixed(1)}%</span></div>
     </div>
     ${locked ? '<div class="notice" style="margin-bottom:10px;border-color:rgba(245,158,11,.4);color:#F59E0B">Match in progress — trading locked until settlement</div>' : ""}
@@ -546,11 +572,9 @@ function isShort(p) {
 function pnlEstimate(p) {
   const code = ID2CODE[p.club_id];
   const entry = Number(p.entry_price), cur = Number(S.clubs[code]?.price || entry);
-  let pnl = (Number(p.collateral) * Number(p.leverage_x) * (cur - entry)) / entry;
   const shortSide = isShort(p);
-  if (shortSide) pnl = -pnl;
-  if (pnl < -Number(p.collateral)) pnl = -Number(p.collateral);
-  return { pnl: pnl / 1e7, shortSide };
+  const pnl = C.pnlAtPrice(BigInt(p.collateral), Number(p.leverage_x), BigInt(entry), BigInt(cur), shortSide);
+  return { pnl: Number(pnl) / 1e7, shortSide };
 }
 
 function positionsTable(list, all = false) {
@@ -772,9 +796,9 @@ function updateTicketNumbers() {
   const amt = Number(tk.amount) || 0;
   const size = amt * tk.lev;
   const sz = $("#tk-size"); if (sz) sz.textContent = `${fmt(size)} USDC`;
-  const nx = t.next || {};
-  const mv = (pct) => size * (pct / 100) * (tk.side === "long" ? 1 : -1);
-  for (const [sel, v] of [["#tk-win", mv(nx.win || 0)], ["#tk-lose", mv(nx.lose || 0)]]) {
+  const oc = ticketOutcomes(code);
+  const mv = (bps) => ticketOutcomePnl(code, bps);
+  for (const [sel, v] of [["#tk-win", mv(oc.win)], ["#tk-draw", mv(oc.draw)], ["#tk-lose", mv(oc.lose)]]) {
     const el = $(sel); if (!el) continue;
     el.textContent = `${v >= 0 ? "+" : ""}${fmt(v)} USDC`;
     el.classList.toggle("up", v >= 0); el.classList.toggle("down", v < 0);

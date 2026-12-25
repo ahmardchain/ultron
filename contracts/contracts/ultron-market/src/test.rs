@@ -556,3 +556,176 @@ fn kickoff_lock_only_affects_scheduled_club() {
     let pid = f.c.open_position(&t, &liv, &Side::Long, &(50 * XLM), &2, &liv_price, &50);
     assert_eq!(f.c.close_position(&t, &pid).position_id, pid);
 }
+
+// ------------------------------------------------------------ payout and schedule guards
+
+/// Opens `margin` USDC Long and Short at 30x on club 1, settles `gf`-`ga`, closes both,
+/// and returns (long pnl, short pnl, house funds before, house funds after).
+fn straddle_30x(gf: u32, ga: u32) -> (i128, i128, i128, i128) {
+    let f = setup();
+    let now = f.env.ledger().timestamp();
+    let funder = trader(&f, 1000 * XLM);
+    f.c.fund_reserve(&funder, &(500 * XLM));
+    let long_t = trader(&f, 1000 * XLM);
+    let short_t = trader(&f, 1000 * XLM);
+    let ars = w(&f.env, &f.id, 1);
+    let long = f.c.open_position(&long_t, &ars, &Side::Long, &(100 * XLM), &30, &ARS, &50);
+    let short = f.c.open_position(&short_t, &ars, &Side::Short, &(100 * XLM), &30, &ARS, &50);
+    let before = f.c.get_config();
+    let funds_before = before.house_pnl + before.house_reserve;
+    f.c.submit_match_result(&f.oracle_a, &601, &1, &gf, &ga, &now);
+    f.c.submit_match_result(&f.oracle_b, &601, &1, &gf, &ga, &now);
+    let rl = f.c.close_position(&long_t, &long);
+    let rs = f.c.close_position(&short_t, &short);
+    let after = f.c.get_config();
+    (rl.pnl, rs.pnl, funds_before, after.house_pnl + after.house_reserve)
+}
+
+#[test]
+fn straddle_30x_is_zero_sum_no_free_money() {
+    // 1-0 win: +4% x 30 = +120% raw, capped at +100% of margin.
+    let (l, s, before, after) = straddle_30x(1, 0);
+    assert_eq!(l, 100 * XLM, "1-0: long profit capped at margin");
+    assert_eq!(s, -100 * XLM, "1-0: short loses its margin");
+    assert_eq!(l + s, 0, "1-0: straddle nets zero");
+    assert_eq!(after, before, "1-0: house funds untouched");
+
+    // 3-0 win: +6% x 30 = +180% raw, still capped at +100%.
+    let (l, s, before, after) = straddle_30x(3, 0);
+    assert_eq!(l, 100 * XLM, "3-0: long profit capped at margin");
+    assert_eq!(s, -100 * XLM, "3-0: short loses its margin");
+    assert_eq!(l + s, 0, "3-0: straddle nets zero");
+    assert_eq!(after, before, "3-0: house funds untouched");
+
+    // 0-3 loss: the short is the winner and is capped the same way.
+    let (l, s, before, after) = straddle_30x(0, 3);
+    assert_eq!(l, -100 * XLM);
+    assert_eq!(s, 100 * XLM);
+    assert_eq!(l + s, 0);
+    assert_eq!(after, before, "0-3: house funds untouched");
+}
+
+#[test]
+fn profit_cap_is_symmetric_at_low_leverage_too() {
+    let f = setup();
+    let now = f.env.ledger().timestamp();
+    let funder = trader(&f, 1000 * XLM);
+    f.c.fund_reserve(&funder, &(500 * XLM));
+    let t = trader(&f, 1000 * XLM);
+    let ars = w(&f.env, &f.id, 1);
+    // 5x on a 1-0 win is +20%, under the cap: unchanged.
+    let pid = f.c.open_position(&t, &ars, &Side::Long, &(100 * XLM), &5, &ARS, &50);
+    f.c.submit_match_result(&f.oracle_a, &602, &1, &1, &0, &now);
+    f.c.submit_match_result(&f.oracle_b, &602, &1, &1, &0, &now);
+    assert_eq!(f.c.close_position(&t, &pid).pnl, 20 * XLM);
+}
+
+const BAR: i128 = 2_979_800_000;
+
+#[test]
+fn scheduled_match_uses_onchain_odds_bps() {
+    let f = setup();
+    let now = f.env.ledger().timestamp();
+    let funder = trader(&f, 2000 * XLM);
+    f.c.fund_reserve(&funder, &(1000 * XLM));
+    let kickoff = now + 3600;
+    let bar_match = 401_882_754u64;
+    // Barcelona as a heavy favourite: +1.24% win, -3.04% draw, -7.14% loss.
+    f.c.schedule_match(&6, &bar_match, &kickoff, &124, &-304, &-714);
+    let c = f.c.get_club(&6);
+    assert_eq!((c.next_match_id, c.next_kickoff_ts), (bar_match, kickoff));
+    assert_eq!((c.next_win_bps, c.next_draw_bps, c.next_lose_bps), (124, -304, -714));
+
+    // Invalid odds are rejected.
+    assert_eq!(f.c.try_schedule_match(&6, &bar_match, &kickoff, &0, &-304, &-714), Err(Ok(Error::InvalidOdds)));
+    assert_eq!(f.c.try_schedule_match(&6, &bar_match, &kickoff, &124, &-304, &0), Err(Ok(Error::InvalidOdds)));
+    assert_eq!(f.c.try_schedule_match(&6, &bar_match, &kickoff, &5001, &-304, &-714), Err(Ok(Error::InvalidOdds)));
+    assert_eq!(f.c.try_schedule_match(&6, &bar_match, &kickoff, &124, &-5001, &-714), Err(Ok(Error::InvalidOdds)));
+    assert_eq!(f.c.try_schedule_match(&6, &0, &kickoff, &124, &-304, &-714), Err(Ok(Error::InvalidOdds)));
+
+    let long_t = trader(&f, 1000 * XLM);
+    let short_t = trader(&f, 1000 * XLM);
+    let bar = w(&f.env, &f.id, 6);
+    let long = f.c.open_position(&long_t, &bar, &Side::Long, &(10 * XLM), &5, &BAR, &50);
+    let short = f.c.open_position(&short_t, &bar, &Side::Short, &(10 * XLM), &5, &BAR, &50);
+
+    // 1-0 win for the favourite: price moves by the stored +124 bps, not the flat +400.
+    f.c.submit_match_result(&f.oracle_a, &bar_match, &6, &1, &0, &now);
+    f.c.submit_match_result(&f.oracle_b, &bar_match, &6, &1, &0, &now);
+    let c = f.c.get_club(&6);
+    assert_eq!(c.price, BAR * 10_124 / 10_000);
+    assert_eq!(c.next_kickoff_ts, 0);
+    assert_eq!(c.next_match_id, 0);
+    assert_eq!((c.next_win_bps, c.next_draw_bps, c.next_lose_bps), (0, 0, 0));
+
+    // 10 USDC at 5x: long +0.62, short -0.62 (matches the ticket preview).
+    let rl = f.c.close_position(&long_t, &long);
+    let rs = f.c.close_position(&short_t, &short);
+    let expect = 10 * XLM * 5 * (c.price - BAR) / BAR;
+    assert_eq!(rl.pnl, expect);
+    assert_eq!(rs.pnl, -expect);
+    assert!(rl.pnl == 6_200_000, "about +0.62 USDC, got {}", rl.pnl);
+
+    // Draw and loss use the stored draw/lose bps.
+    for (gf, ga, bps) in [(1u32, 1u32, -304i128), (0, 2, -714)] {
+        let f = setup();
+        let now = f.env.ledger().timestamp();
+        f.c.schedule_match(&6, &bar_match, &(now + 3600), &124, &-304, &-714);
+        f.c.submit_match_result(&f.oracle_a, &bar_match, &6, &gf, &ga, &now);
+        f.c.submit_match_result(&f.oracle_b, &bar_match, &6, &gf, &ga, &now);
+        assert_eq!(f.c.get_club(&6).price, BAR * (10_000 + bps) / 10_000, "{gf}-{ga}");
+    }
+
+    // A historical match with no scheduled odds keeps the goal-margin formula.
+    let f = setup();
+    let now = f.env.ledger().timestamp();
+    f.c.submit_match_result(&f.oracle_a, &77, &6, &1, &0, &now);
+    f.c.submit_match_result(&f.oracle_b, &77, &6, &1, &0, &now);
+    assert_eq!(f.c.get_club(&6).price, BAR * 10_400 / 10_000);
+}
+
+#[test]
+fn late_settlement_of_old_match_does_not_unlock_live_match() {
+    let f = setup();
+    let t = trader(&f, 1000 * XLM);
+    let ars = w(&f.env, &f.id, 1);
+    let now = f.env.ledger().timestamp();
+    let kickoff = now + 600;
+    let live_match = 900_002u64;
+    let old_match = 900_001u64;
+
+    f.c.schedule_match(&1, &live_match, &kickoff, &198, &-233, &-646);
+    let pid = f.c.open_position(&t, &ars, &Side::Long, &(100 * XLM), &5, &ARS, &50);
+
+    // Kickoff passes: trading locks.
+    f.env.ledger().with_mut(|l| l.timestamp = kickoff + 60);
+    let ts = kickoff + 60;
+    assert_eq!(f.c.try_close_position(&t, &pid), Err(Ok(Error::MatchInProgress)));
+
+    // The previous match is settled late, while the scheduled match is live.
+    f.c.submit_match_result(&f.oracle_a, &old_match, &1, &2, &0, &ts);
+    assert_eq!(f.c.submit_match_result(&f.oracle_b, &old_match, &1, &2, &0, &ts), OracleOutcome::Settled);
+    let c = f.c.get_club(&1);
+    assert_eq!(c.next_kickoff_ts, kickoff, "late old settlement must keep the lock");
+    assert_eq!(c.next_match_id, live_match);
+    assert_eq!((c.next_win_bps, c.next_draw_bps, c.next_lose_bps), (198, -233, -646));
+    // Old match had no scheduled odds of its own: goal-margin formula (+5% for a 2-goal win).
+    assert_eq!(c.price, ARS * 10_500 / 10_000);
+    assert_eq!(f.c.try_close_position(&t, &pid), Err(Ok(Error::MatchInProgress)));
+    let price = c.price;
+    assert_eq!(
+        f.c.try_open_position(&t, &ars, &Side::Short, &(10 * XLM), &2, &price, &50),
+        Err(Ok(Error::MatchInProgress))
+    );
+
+    // Settling the scheduled match unlocks trading and pays the stored win odds.
+    let ft = kickoff + 7200;
+    f.env.ledger().with_mut(|l| l.timestamp = ft);
+    f.c.submit_match_result(&f.oracle_a, &live_match, &1, &1, &0, &ft);
+    f.c.submit_match_result(&f.oracle_b, &live_match, &1, &1, &0, &ft);
+    let c = f.c.get_club(&1);
+    assert_eq!(c.price, price * 10_198 / 10_000);
+    assert_eq!(c.next_kickoff_ts, 0);
+    assert_eq!(c.next_match_id, 0);
+    assert_eq!(f.c.close_position(&t, &pid).position_id, pid);
+}

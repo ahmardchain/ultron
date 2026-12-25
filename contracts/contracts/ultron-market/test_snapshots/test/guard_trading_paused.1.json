@@ -398,10 +398,42 @@
                   },
                   {
                     "key": {
+                      "symbol": "next_draw_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "next_kickoff_ts"
                     },
                     "val": {
                       "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_lose_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_match_id"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_win_bps"
+                    },
+                    "val": {
+                      "i128": "0"
                     }
                   },
                   {
@@ -490,10 +522,42 @@
                   },
                   {
                     "key": {
+                      "symbol": "next_draw_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "next_kickoff_ts"
                     },
                     "val": {
                       "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_lose_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_match_id"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_win_bps"
+                    },
+                    "val": {
+                      "i128": "0"
                     }
                   },
                   {
@@ -582,10 +646,42 @@
                   },
                   {
                     "key": {
+                      "symbol": "next_draw_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "next_kickoff_ts"
                     },
                     "val": {
                       "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_lose_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_match_id"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_win_bps"
+                    },
+                    "val": {
+                      "i128": "0"
                     }
                   },
                   {
@@ -674,10 +770,42 @@
                   },
                   {
                     "key": {
+                      "symbol": "next_draw_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "next_kickoff_ts"
                     },
                     "val": {
                       "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_lose_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_match_id"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_win_bps"
+                    },
+                    "val": {
+                      "i128": "0"
                     }
                   },
                   {
@@ -766,10 +894,42 @@
                   },
                   {
                     "key": {
+                      "symbol": "next_draw_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "next_kickoff_ts"
                     },
                     "val": {
                       "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_lose_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_match_id"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_win_bps"
+                    },
+                    "val": {
+                      "i128": "0"
                     }
                   },
                   {
@@ -858,10 +1018,42 @@
                   },
                   {
                     "key": {
+                      "symbol": "next_draw_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "next_kickoff_ts"
                     },
                     "val": {
                       "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_lose_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_match_id"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_win_bps"
+                    },
+                    "val": {
+                      "i128": "0"
                     }
                   },
                   {
@@ -950,10 +1142,42 @@
                   },
                   {
                     "key": {
+                      "symbol": "next_draw_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "next_kickoff_ts"
                     },
                     "val": {
                       "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_lose_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_match_id"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_win_bps"
+                    },
+                    "val": {
+                      "i128": "0"
                     }
                   },
                   {
@@ -1042,10 +1266,42 @@
                   },
                   {
                     "key": {
+                      "symbol": "next_draw_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "next_kickoff_ts"
                     },
                     "val": {
                       "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_lose_bps"
+                    },
+                    "val": {
+                      "i128": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_match_id"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "next_win_bps"
+                    },
+                    "val": {
+                      "i128": "0"
                     }
                   },
                   {

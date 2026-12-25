@@ -25,8 +25,61 @@ const READ_SOURCE = proof.accounts.admin;
 export const ERRORS = {
   3: "PriceMoved", 4: "ClubIsFull", 5: "TradingPaused", 6: "MaxClubsReached",
   7: "InvalidClubAddress", 8: "UnknownClub", 9: "InvalidAmount", 10: "InvalidLeverage",
-  11: "PositionNotFound", 12: "PositionClosed", 21: "MatchInProgress",
+  11: "PositionNotFound", 12: "PositionClosed", 21: "MatchInProgress", 22: "InvalidOdds",
 };
+
+// ---------------------------------------------------------------- payout math (mirrors close_position / submit_match_result)
+export const BPS = 10_000n;
+
+/**
+ * On-chain pre-match odds for a club, in bps, or null when none are scheduled
+ * (older contract without these fields, or schedule cleared after settlement).
+ */
+export function onchainOddsBps(club) {
+  if (!club || club.next_win_bps === undefined || club.next_win_bps === null) return null;
+  const win = BigInt(club.next_win_bps), draw = BigInt(club.next_draw_bps ?? 0), lose = BigInt(club.next_lose_bps ?? 0);
+  if (win <= 0n || lose >= 0n) return null;
+  return { win, draw, lose };
+}
+
+/**
+ * Win / draw / lose price moves (bps) the contract will apply to the club's scheduled match:
+ * the on-chain schedule_match odds when set, otherwise the modeled market-data.json moves
+ * (percent, e.g. 1.24 -> 124 bps).
+ */
+export function outcomeBps(club, next) {
+  const on = onchainOddsBps(club);
+  if (on) return { ...on, source: "chain" };
+  const pct = (v) => BigInt(Math.round(Number(v || 0) * 100));
+  return { win: pct(next?.win), draw: pct(next?.draw), lose: pct(next?.lose), source: "model" };
+}
+
+/**
+ * PnL in stroops that close_position pays for a position opened at `entry` after the club price
+ * moves by `changeBps`: integer math, short flips the sign, clamped to ±collateral.
+ */
+export function pnlForMove(collateral, leverage, entry, changeBps, short) {
+  collateral = BigInt(collateral); entry = BigInt(entry);
+  if (collateral <= 0n || entry <= 0n) return 0n;
+  let newPrice = (entry * (BPS + BigInt(changeBps))) / BPS;
+  if (newPrice < 1n) newPrice = 1n;
+  let pnl = (collateral * BigInt(leverage) * (newPrice - entry)) / entry;
+  if (short) pnl = -pnl;
+  if (pnl < -collateral) pnl = -collateral;
+  if (pnl > collateral) pnl = collateral;
+  return pnl;
+}
+
+/** PnL in stroops for an open position marked at `current` (same caps as close_position). */
+export function pnlAtPrice(collateral, leverage, entry, current, short) {
+  collateral = BigInt(collateral); entry = BigInt(entry);
+  if (entry <= 0n) return 0n;
+  let pnl = (collateral * BigInt(leverage) * (BigInt(current) - entry)) / entry;
+  if (short) pnl = -pnl;
+  if (pnl < -collateral) pnl = -collateral;
+  if (pnl > collateral) pnl = collateral;
+  return pnl;
+}
 
 const addr = (a) => new Address(a).toScVal();
 const i128 = (v) => nativeToScVal(BigInt(v), { type: "i128" });

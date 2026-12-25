@@ -6,7 +6,7 @@ Every major claim in the [README](README.md), with the contract function, unit t
 
 ```bash
 ./scripts/verify          # read-only, no keys; expect "34 passed, 0 failed"
-cd contracts && cargo test  # expect "21 passed"
+cd contracts && cargo test  # expect "25 passed" on branch `fix/payout-and-schedule-guards` (21 on the deployed contract)
 ```
 
 ## Deployment and CAP-84 club addresses
@@ -74,3 +74,17 @@ cd contracts && cargo test  # expect "21 passed"
 - Testnet only. Both oracle keys are held by the project. Kickoffs are scheduled by the admin key.
 - Chart curves, sparklines and the Win/Draw/Lose split are modeled; the chart is anchored to the live on-chain price.
 - No outside testers are counted yet. See [Honest limits](README.md#honest-limits-and-declared-testnet-scope).
+
+## Payout and schedule guards (branch `fix/payout-and-schedule-guards`, not deployed yet)
+
+These are covered by unit tests only. They are not on the live testnet contract yet, so there are no testnet transactions for them.
+
+| # | Claim | Where it is enforced | Evidence |
+|---|---|---|---|
+| 26 | Profit is capped at +100% of the margin, the same as the −100% loss floor, so a Long + Short straddle at 30x nets zero and does not drain the reserve | `close_position` | test `straddle_30x_is_zero_sum_no_free_money` |
+| 27 | The admin stores the scheduled match id, kickoff and win/draw/loss moves (bps) on-chain; bad odds are rejected with `InvalidOdds` (#22) | `schedule_match` | test `scheduled_match_uses_onchain_odds_bps` |
+| 28 | Settling the scheduled match moves the price by the stored odds instead of the flat goal-margin moves | `submit_match_result` | test `scheduled_match_uses_onchain_odds_bps` |
+| 29 | The trade ticket preview uses the on-chain odds and the same integer math and ±margin cap as `close_position` | `web/src/chain.js` (`outcomeBps`, `pnlForMove`) | 10 USDC at 5x on `$BAR` at +124 bps: preview +0.62, test close +0.62 |
+| 30 | Only the scheduled match id clears the kickoff lock, so a late settlement of an older match leaves a live match locked | `submit_match_result` | test `late_settlement_of_old_match_does_not_unlock_live_match` |
+
+The December 24 testnet settlement of Arsenal 3–2 Manchester United was a replay of a finished match (played December 20).

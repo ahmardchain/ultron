@@ -2,12 +2,17 @@
 
 Ultron: a Long/Short market on 8 football clubs on Stellar testnet (Protocol 30), with CAP-84 `W...` club addresses and Blend yield on idle USDC margin. Collateral is Blend v2 testnet USDC (SAC `CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU`).
 
+- Live app: https://ultron-stellar.vercel.app/ (markets: https://ultron-stellar.vercel.app/#/markets)
+- Source: https://github.com/ahmardchain/ultron
+- Claims mapped to proof: [`CLAIMS.md`](CLAIMS.md)
+
 ## Layout
 - `contracts/`: Cargo workspace, member `contracts/ultron-market` (soroban-sdk 30.0.0).
 - `web/api/faucet.js`: same-origin proxy for Blend's testnet faucet (returns the faucet envelope that opens the USDC trustline and pays 1,000 testnet USDC). `web/vite.config.mjs` serves `/api/*` locally.
 - `web/`: Vite app. Reads and writes Stellar testnet directly from the browser via `@stellar/stellar-sdk`.
 - `scripts/verify`: read-only on-chain verifier. `scripts/tx_events.py` decodes events and error codes. `scripts/oracle-sync.mjs`: fetches finished ESPN scores and prepares/submits dual-oracle reports (dry run by default).
 - `evidence/testnet-proof.json`: contract id, wasm hash, Blend pool, club `W...` addresses, tx hashes. `web/src/testnet-proof.json` is a copy the web build imports.
+- `.github/workflows/ci.yml`: builds `web/` and runs `cargo test` on every push and pull request to `main`.
 
 ## Environment
 - No environment variables or secrets are needed to run the web app, the tests, or `./scripts/verify`.
@@ -24,18 +29,21 @@ npm run preview
 
 # contract
 cd contracts
-cargo test         # 19 tests
+cargo test         # 21 tests
 stellar contract build
 
-# verify the live testnet deployment (expect "32 passed, 0 failed")
+# verify the live testnet deployment (expect "34 passed, 0 failed")
 ./scripts/verify
 ```
 
-## One-command demo
-Open https://ultron-stellar.vercel.app, click **Launch app →** (or open `#/markets`), click **Try demo wallet**, open `$ARS`, place a Long or Short, then close it from **Portfolio**.
+## Judge demo (no wallet extension)
+Open https://ultron-stellar.vercel.app, click **Launch app →** (or open `#/markets`), click **Try demo wallet**, open **Barcelona (`$BAR`)** (https://ultron-stellar.vercel.app/#/club/BAR), place a Long or Short, then close it from **Portfolio**.
+
+`$BAR` is used because `$LIV` (Sat Dec 26, 18:30 WAT), `$CHE` (Sun Dec 27, 15:00 WAT) and `$ARS` (Sun Dec 27, 20:00 WAT) lock on-chain at their next kickoff until the 2-of-2 oracle settles the match (`MatchInProgress`, #21). `$BAR`, `$RMA`, `$PSG` and `$BAY` have no kickoff before Jan 2, 2027. `$MCI` is paused from the oracle conflict test.
 
 ## Deployed
-- Contract: `CDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PHWCM` (testnet)
+- Contract: `CCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35ZRQD` (testnet), wasm hash `e71928ce4a9f9ddf81c4d0951615963ed2c030bd0bdfb19a66a40c77e4ed94d5`
 - Collateral: Blend testnet USDC SAC `CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU`
 - Blend pool: `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF` (testnet)
+- Previous deployments (superseded): `CDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PHWCM` (USDC), `CC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDW23S` (XLM)
 - Vercel project: `ultron-stellar`, root directory `web/`

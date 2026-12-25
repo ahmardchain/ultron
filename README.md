@@ -8,7 +8,21 @@ Ultron gives 8 football clubs (`$ARS`, `$LIV`, `$MCI`, `$CHE`, `$RMA`, `$BAR`, `
 
 > **What happened on testnet (Dec 24, 2026).** Two traders opened opposing 100 USDC, 5x positions on `$ARS` at 362.35. A trade placed after the scheduled kickoff was refused on-chain (`MatchInProgress` #21). Both oracle keys then submitted Arsenal's real 3-2 win over Manchester United from ESPN, and `$ARS` moved from **362.35 to 376.844** (+4%). The winning Long closed **first** and was paid **120.0000345 USDC**: its 100 USDC margin, +20 USDC profit and +0.0000345 USDC of real Blend yield. The losing Short got back **80.0000345 USDC**.
 
-**[Demo video (95 sec)](https://youtu.be/_tYRUy7F_Oc)** · **[Live app](https://ultron-stellar.vercel.app/)** · **[Markets](https://ultron-stellar.vercel.app/#/markets)** · [Contract on Stellar Expert](https://stellar.expert/explorer/testnet/contract/CCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35ZRQD) · [Proof record](evidence/testnet-proof.json) · [Verify output](evidence/verify-output.txt)
+## Results at a glance
+
+All numbers below are from the Stellar testnet run on Dec 24, 2026. Each one links to its transaction or file, and [`CLAIMS.md`](CLAIMS.md) maps every claim to its function, test or transaction.
+
+| | Result | Proof |
+|---|---|---|
+| Clubs on one Soroban contract | 8, each with its own CAP-84 `W...` address (mux id 1 to 8) | [initialize](https://stellar.expert/explorer/testnet/tx/d068986525ef2d73e5547bacad9fb722e5fdc75665f7164d699867cfaaef3287) |
+| Real ESPN result settled by 2-of-2 oracles | `$ARS` 3-2 Manchester United: **362.35 → 376.844** (+4%) | [settlement](https://stellar.expert/explorer/testnet/tx/3b647fd4d5cd9dfe564b7a483e53e505a3af129d4a49ff46efb26f48044035c1) |
+| Trade refused during a live match | `MatchInProgress` (#21), transaction `FAILED` on-chain | [refused trade](https://stellar.expert/explorer/testnet/tx/e16fd4253938382ffb978b23d55f77c1d0802028df5ce5386bb746603de603d2) |
+| Winning Long closed first | paid **120.0000345 USDC**: 100 margin + 20 profit + 0.0000345 Blend yield | [close](https://stellar.expert/explorer/testnet/tx/c8a92a869a4e449ef264fcbede721f8d7e26655ed4f1061f37ecb01f5a016ac5) |
+| Losing Short closed | paid **80.0000345 USDC**: 100 margin − 20 loss + 0.0000345 Blend yield | [close](https://stellar.expert/explorer/testnet/tx/efd09ff3ce69ef4bcb2ffe61fe32d07b8add15753c2ebebc5f882c30dffe735d) |
+| On-chain checks, `./scripts/verify` (Dec 24, 2026; re-run Dec 25, 2026) | **34 passed, 0 failed** | [verify output](evidence/verify-output.txt) |
+| Contract unit tests, `cargo test` | **21 passed, 0 failed** | [`test.rs`](contracts/contracts/ultron-market/src/test.rs) |
+
+**[Demo video (95 sec)](https://youtu.be/_tYRUy7F_Oc)** · **[Live app](https://ultron-stellar.vercel.app/)** · **[Markets](https://ultron-stellar.vercel.app/#/markets)** · [Contract on Stellar Expert](https://stellar.expert/explorer/testnet/contract/CCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35ZRQD) · [Proof record](evidence/testnet-proof.json) · [Verify output](evidence/verify-output.txt) · [Claims → proof](CLAIMS.md)
 
 ![Ultron markets page on the live Stellar testnet deployment: $ARS at 376.84 with original SVG monogram shields](evidence/screenshot.png)
 
@@ -18,11 +32,24 @@ No wallet extension, no seed phrase and no faucet form.
 
 1. Open [ultron-stellar.vercel.app/#/markets](https://ultron-stellar.vercel.app/#/markets). Club prices, the `$MCI` **PAUSED** badge and the Blend chip are read live from the testnet contract. Past results, dates and next kickoffs come live from ESPN through `/api/fixtures`.
 2. Click **Try demo wallet**. The app creates a testnet key in your browser, funds it with Friendbot XLM for fees, and gets 1,000 testnet USDC from Blend's public testnet faucet (about 10 to 15 seconds).
-3. Open **Arsenal (`$ARS`)** and check the price chart, next fixture and kickoff countdown. Enter `20` USDC and click **Long Arsenal**. The demo wallet signs a real testnet transaction, and the toast links to the explorer.
+3. Open **Barcelona (`$BAR`)** ([direct link](https://ultron-stellar.vercel.app/#/club/BAR)) and check the price chart, next fixture and kickoff countdown. Enter `20` USDC and click **Long Barcelona**. The demo wallet signs a real testnet transaction, and the toast links to the explorer.
 4. Open **Portfolio** to see the position read back from the contract, then click **Close** to get margin, Blend yield and PnL back.
 5. Optional: open **You** for the Blend pool, the bTokens the market holds and the limits, or run `./scripts/verify` to re-check all 34 on-chain proofs.
 
+**Kickoff locks during judging.** A club locks on-chain at its next kickoff until the 2-of-2 oracle settles that match (`MatchInProgress`, #21): `$LIV` from Sat Dec 26, 18:30 WAT, `$CHE` from Sun Dec 27, 15:00 WAT, and `$ARS` from Sun Dec 27, 20:00 WAT. `$BAR`, `$RMA`, `$PSG` and `$BAY` have no kickoff before Sat Jan 2, 2027, so they stay open for trading through the judging window. `$MCI` stays paused from the oracle conflict test.
+
 ![Ultron club page for $ARS at 376.84 with the Long/Short trade ticket and the club's CAP-84 W address](evidence/screenshot-club.png)
+
+## Judging criteria proof
+
+Scored out of 100 on the four [Stellar Hacks: Full Orbit criteria](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail).
+
+| Criterion | Where to check it |
+|---|---|
+| **Working product (30 points)** | The [live app](https://ultron-stellar.vercel.app/#/markets) reads prices, paused state and Blend data from the testnet contract. The [2-minute judge path](#for-judges-try-it-in-2-minutes) funds a demo wallet and places a real testnet trade on `$BAR`. The full recorded run is in [Ran for real on testnet](#ran-for-real-on-testnet), and `./scripts/verify` re-checks it: 34 passed, 0 failed ([output](evidence/verify-output.txt)). |
+| **Innovation (25 points)** | One contract routes 8 clubs through CAP-84 `W...` addresses (`open_position` takes a `MuxedAddress`; [Long open via the `$ARS` `W...`](https://stellar.expert/explorer/testnet/tx/8fe4a630acc1a5b39d173573776942a2f7fb48d63f76101916628d9896b4a45d)). Trading locks on-chain from kickoff until settlement ([refused mid-match trade](https://stellar.expert/explorer/testnet/tx/e16fd4253938382ffb978b23d55f77c1d0802028df5ce5386bb746603de603d2)). Idle USDC margin earns Blend v2 yield while the position is open ([winner close with yield](https://stellar.expert/explorer/testnet/tx/c8a92a869a4e449ef264fcbede721f8d7e26655ed4f1061f37ecb01f5a016ac5)). Details: [Why this only works on Stellar Protocol 30](#why-this-only-works-on-stellar-protocol-30). |
+| **Market fit (25 points)** | [Who it is for](#who-it-is-for): football fans who follow a club all season, and Stellar DeFi traders whose margin would otherwise sit idle between matchdays. The demo wallet removes the extension, seed phrase and faucet form. Outside testers are not counted yet; see [Honest limits](#honest-limits-and-declared-testnet-scope). |
+| **Code quality (20 points)** | 21 unit tests in [`test.rs`](contracts/contracts/ultron-market/src/test.rs), the read-only verifier [`scripts/verify`](scripts/verify), CI on every push ([workflow](.github/workflows/ci.yml)), [`CLAIMS.md`](CLAIMS.md) linking each claim to its proof, [`AGENTS.md`](AGENTS.md) with run instructions, and an [honest limits](#honest-limits-and-declared-testnet-scope) section. |
 
 ## Ran for real on testnet
 
@@ -171,6 +198,7 @@ scripts/verify        Re-runnable on-chain verifier
 scripts/oracle-sync.mjs  Real ESPN results -> dual-oracle submit_match_result calls (dry run by default)
 scripts/tx_events.py  Event/error decoder used by verify
 evidence/             testnet-proof.json, verify-output.txt, screenshots
+CLAIMS.md             every major README claim mapped to its function, test or transaction
 ```
 
 ## Deployments (Stellar testnet, Protocol 30)
@@ -180,5 +208,13 @@ evidence/             testnet-proof.json, verify-output.txt, screenshots
 - **Blend v2 pool:** `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`
 - **USDC SAC:** `CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU`
 - **Previous deployments (superseded):** `CDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PHWCM` (USDC), `CC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDW23S` (XLM)
+
+## What's next
+
+- Independent third-party oracle operators instead of the two project-held demo keys.
+- Automated kickoff scheduling from ESPN fixtures, replacing admin `set_next_kickoff` calls.
+- Real price history in place of the modeled chart curves.
+- A mainnet deployment with real USDC, after an external security audit.
+- Outside testers, with their testnet transactions recorded as proof of use.
 
 MIT License.

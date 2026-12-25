@@ -174,7 +174,11 @@ export async function fundWithFriendbot(pub) {
   const r = await fetch("https://friendbot.stellar.org/?addr=" + encodeURIComponent(pub));
   if (!r.ok) {
     const t = await r.text();
-    if (!/exist|createAccountAlreadyExist/i.test(t)) throw new Error("Friendbot: " + t.slice(0, 200));
+    // Friendbot answers an existing account with 400 "account already funded to starting balance".
+    // Treat any "already funded"/"exist" reply as success; if the wording changes again, check Horizon.
+    let exists = /exist|already funded/i.test(t);
+    if (!exists) { try { await horizon.loadAccount(pub); exists = true; } catch {} }
+    if (!exists) throw new Error("Friendbot: " + t.slice(0, 200));
   }
   return true;
 }

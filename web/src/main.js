@@ -7,6 +7,8 @@ import { clubShield, opponentShield } from "./shields.js";
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Signed PnL text: values that round to zero (including -0) render as "+0.00", never "+-0.00" or "-0.00".
+const fmtPnl = (n, d = 2) => { const v = Number(n) || 0; const z = Math.abs(v) < 0.5 * 10 ** -d; return (z || v > 0 ? "+" : "") + fmt(z ? 0 : v, d); };
 const fmt = (n, d = 2) => Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const short = (a, n = 6) => (a ? a.slice(0, n) + "…" + a.slice(-4) : "");
 const TEAMS = Object.fromEntries(MD.teams.map((t) => [t.code, t]));
@@ -277,7 +279,7 @@ function posPill(code) {
   if (!open.length) return `<span class="chip glass-inner pospill"><span class="dot"></span>On-chain · Blend yield</span>`;
   const pnl = open.reduce((a, p) => a + pnlEstimate(p).pnl, 0);
   const sh = pnlEstimate(open[0]).shortSide;
-  return `<span class="chip glass-inner pospill">Your ${sh ? "short" : "long"} <b class="mono ${pnl >= 0 ? "up" : "down"}">${pnl >= 0 ? "+" : "−"}${fmt(Math.abs(pnl))} USDC</b></span>`;
+  return `<span class="chip glass-inner pospill">Your ${sh ? "short" : "long"} <b class="mono ${pnl >= 0 ? "up" : "down"}">${fmtPnl(pnl).replace("-", "−")} USDC</b></span>`;
 }
 function chartState(code, z, range) {
   return { range, zoom: z.zoom, level: z.level || 1, pos: openPositionsOn(code).map((p) => ({ entry: Number(p.entry_price) / 1e7, short: pnlEstimate(p).shortSide })) };
@@ -560,7 +562,7 @@ function positionsTable(list, all = false) {
     <td class="num">${fmt(Number(p.collateral) / 1e7)} USDC</td>
     <td class="num">${fmt(Number(p.entry_price) / 1e7)}</td>
     <td class="num">${fmt(livePrice(code))}</td>
-    <td class="num ${p.open ? (e.pnl >= 0 ? "up" : "down") : "muted"}">${p.open ? (e.pnl >= 0 ? "+" : "") + fmt(e.pnl) : "—"}</td>
+    <td class="num ${p.open ? (e.pnl >= 0 ? "up" : "down") : "muted"}">${p.open ? fmtPnl(e.pnl) : "—"}</td>
     <td>${p.open ? "Open · in Blend" : "Closed"}</td>
     <td>${p.open ? `<button class="btn sm" data-close="${p.id}">Close</button>` : ""}</td></tr>`; }).join("")}
   </tbody></table></div>`;
@@ -575,7 +577,7 @@ function renderPortfolio() {
   <section class="stats" style="grid-template-columns:repeat(4,1fr)">
     <div class="stat glass panel"><span class="muted" style="font-size:12px">Cash to trade</span><b>${fmt(C.fromStroops(S.balance))} USDC</b></div>
     <div class="stat glass panel"><span class="muted" style="font-size:12px">In open trades</span><b>${fmt(margin)} USDC</b></div>
-    <div class="stat glass panel"><span class="muted" style="font-size:12px">Est. open PnL</span><b class="${pnl >= 0 ? "up" : "down"}">${pnl >= 0 ? "+" : ""}${fmt(pnl)} USDC</b></div>
+    <div class="stat glass panel"><span class="muted" style="font-size:12px">Est. open PnL</span><b class="${pnl >= 0 ? "up" : "down"}">${fmtPnl(pnl)} USDC</b></div>
     <div class="stat glass panel"><span class="muted" style="font-size:12px">Open positions</span><b>${open.length} / 8 clubs</b></div>
   </section>
   <div class="panel glass" style="margin-top:16px"><div class="kicker">Positions · read from contract</div><div style="margin-top:8px">${S.kp ? positionsTable([...S.positions].reverse(), true) : `<div class="empty glass-inner">Create a demo wallet to trade.</div>`}</div></div>
@@ -613,7 +615,7 @@ function renderYou() {
     <div class="kv"><span>Collateral (Blend testnet USDC SAC)</span><span class="mono">${short(C.USDC_SAC, 8)}</span></div>
     <div class="kv"><span>Wasm hash</span><span class="mono">${short(p.wasm_hash, 8)}</span></div>
     <div class="kicker" style="margin-top:14px">Club addresses (CAP-84)</div>
-    ${CODES.map((c) => `<div class="kv"><span>$${c}</span><span class="mono" style="font-size:11px">${C.CLUB_W[c]}</span></div>`).join("")}
+    ${CODES.map((c) => `<div class="kv clubaddr"><span>$${c}</span><span class="mono">${C.CLUB_W[c]}</span></div>`).join("")}
   </div>
   <div class="panel glass" style="margin-top:16px"><div class="kicker">Proof transactions</div>
     ${p.transactions.filter((t) => !t.step.includes("superseded")).map((t) => `<div class="kv"><span>${esc(t.step)}</span><a class="mono" style="font-size:11px" target="_blank" rel="noopener" href="${C.EXPLORER_TX(t.hash)}">${short(t.hash, 8)} · ${t.status}</a></div>`).join("")}</div>
@@ -672,7 +674,7 @@ async function closePosition(id) {
     const x = r.result;
     const pnl = Number(x.pnl) / 1e7;
     sheet({ icon: pnl >= 0 ? "good" : "bad", title: "Position closed", body: "Margin was withdrawn from Blend with accrued interest and paid to your wallet.",
-      kv: [["Withdrawn from Blend", fmt(Number(x.withdrawn_from_blend) / 1e7, 7) + " USDC"], ["Blend interest", "+" + fmt(Number(x.blend_yield) / 1e7, 7) + " USDC"], ["PnL", (pnl >= 0 ? "+" : "") + fmt(pnl) + " USDC"], ["Payout", fmt(Number(x.payout) / 1e7, 7) + " USDC"], ["Exit price", fmt(Number(x.exit_price) / 1e7)]],
+      kv: [["Withdrawn from Blend", fmt(Number(x.withdrawn_from_blend) / 1e7, 7) + " USDC"], ["Blend interest", "+" + fmt(Number(x.blend_yield) / 1e7, 7) + " USDC"], ["PnL", fmtPnl(pnl) + " USDC"], ["Payout", fmt(Number(x.payout) / 1e7, 7) + " USDC"], ["Exit price", fmt(Number(x.exit_price) / 1e7)]],
       tx: r.hash, actions: [["Done", "close"]] });
   } catch (e) { sheet({ icon: "bad", title: "Could not close", body: esc(String(e.message || e)).slice(0, 300) + " Your position is unchanged.", tx: e.hash, actions: [["Got it", "close"]] }); }
   finally { S.busy = false; render(); }

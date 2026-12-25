@@ -29,7 +29,7 @@ npm run preview
 
 # contract
 cd contracts
-cargo test         # 25 tests on branch fix/payout-and-schedule-guards (21 on main)
+cargo test         # 25 tests
 stellar contract build
 
 # verify the live testnet deployment (expect "34 passed, 0 failed")
@@ -42,8 +42,8 @@ Open https://ultron-stellar.vercel.app, click **Launch app →** (or open `#/mar
 `$BAR` is used because `$LIV` (Sat Dec 26, 18:30 WAT), `$CHE` (Sun Dec 27, 15:00 WAT) and `$ARS` (Sun Dec 27, 20:00 WAT) lock on-chain at their next kickoff until the 2-of-2 oracle settles the match (`MatchInProgress`, #21). `$BAR`, `$RMA`, `$PSG` and `$BAY` have no kickoff before Jan 2, 2027. `$MCI` is paused from the oracle conflict test.
 
 ## Deployed
-- Contract: `CCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35ZRQD` (testnet), wasm hash `e71928ce4a9f9ddf81c4d0951615963ed2c030bd0bdfb19a66a40c77e4ed94d5`
+- Contract: `CAECCPN5RF27XKCWITSPLJGXU566EWV5JJHSADTUBGYR5PIRSCOJWACB` (testnet), wasm hash `4dbabe4a76b637aca964d8714079ad0e9c05191be758b81b526b002814bbfc71``
 - Collateral: Blend testnet USDC SAC `CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU`
 - Blend pool: `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF` (testnet)
-- Previous deployments (superseded): `CDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PHWCM` (USDC), `CC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDW23S` (XLM)
+- Previous deployments (superseded): `CCQV6BOPP4FJRXK4R7JSVVDAJ7T3XW3C7TPKFAILDPEOT75YVY35ZRQD` (USDC, kickoff lock), `CDJ4QLMDWN6QSGHC6QJR7R4RSJNKT74GNXETMHCKOCUUQY737S2PHWCM` (USDC), `CC3UNUHX4DK5FVOTC65Y55C7NL6BE4WCEIDSTU4WKAMJOQULR2EDW23S` (XLM)
 - Vercel project: `ultron-stellar`, root directory `web/`

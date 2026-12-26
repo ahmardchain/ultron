@@ -611,3 +611,98 @@ main{max-width:1320px}
   .newshead{align-items:flex-start}
   .tabbar button{font-size:12.5px;padding:10px 2px}
 }
+
+/* ================= Mobile app menu: docked bottom app bar + hamburger drawer ================= */
+/* Hamburger button (hidden on desktop) */
+.menubtn{display:none;flex:0 0 auto;align-items:center;justify-content:center;width:40px;height:36px;padding:0;border-radius:10px;border:1px solid #2A2F37;background:#1D2026;color:var(--ink)}
+.menubtn:hover{background:#23272E}
+.menubtn .mi-close{display:none}
+.menubtn.open .mi-open{display:none}
+.menubtn.open .mi-close{display:block}
+.menubtn:focus-visible,.mobclose:focus-visible,.mobrow:focus-visible,.mobclub:focus-visible,.tabbar button:focus-visible{outline:2px solid rgba(242,244,247,.55);outline-offset:2px}
+/* Tab icons only exist for the mobile stacked layout */
+.tabbar .tabico{display:none}
+
+/* Drawer */
+.mobdrawer{position:fixed;inset:0;z-index:50}
+.mobdrawer[hidden]{display:none}
+.mobbackdrop{position:absolute;inset:0;background:rgba(0,0,0,.6);animation:fade .18s ease}
+.mobpanel{position:absolute;top:0;left:0;right:0;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;padding:calc(10px + env(safe-area-inset-top)) 14px 16px;background:#141619;border-bottom:1px solid #262A30;border-radius:0 0 18px 18px;box-shadow:0 18px 40px rgba(0,0,0,.45);animation:mobdown .22s cubic-bezier(.2,.8,.3,1)}
+@keyframes mobdown{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
+body.menu-open{overflow:hidden}
+.mobhead{display:flex;align-items:center;justify-content:space-between;padding:2px 2px 10px}
+.mobtitle{font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.mobclose{display:inline-flex;align-items:center;justify-content:center;width:36px;height:34px;padding:0;border-radius:10px;border:1px solid #2A2F37;background:#1D2026;color:var(--ink)}
+.mobsearch{display:flex;align-items:center;gap:9px;padding:11px 13px;border-radius:12px;background:#1D2026;border:1px solid #2A2F37;color:var(--muted)}
+.mobsearch:focus-within{border-color:#3A404A}
+.mobsearch input{flex:1;min-width:0;border:0;background:transparent;outline:none;color:var(--ink);font:inherit;font-size:15px}
+.mobsearch input::placeholder{color:var(--muted)}
+.mobsearch input::-webkit-search-cancel-button{-webkit-appearance:none}
+.mobclubs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.mobclub{display:flex;align-items:center;gap:8px;min-width:0;border:1px solid #262A30;background:#181B1F;border-radius:10px;padding:9px 10px;font-size:13px;text-align:left;color:var(--ink)}
+.mobclub:hover,.mobclub:active{background:#1F2329}
+.mobclub.on{border-color:#3A404A;background:#1F2329}
+.mobclub .crest.xs{width:20px;height:22px;flex:0 0 auto}
+.mobclub-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mobclub-name .muted{display:none}
+.mobclub-px{margin-left:auto;font-size:11.5px;color:var(--muted)}
+.mobnone{grid-column:1/-1;padding:10px 4px;font-size:13px}
+.mobnav{display:flex;flex-direction:column;margin-top:12px;border-top:1px solid var(--line)}
+.mobrow{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:12px 10px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--muted);font-size:15.5px;font-weight:500;text-align:left;text-decoration:none;border-radius:0}
+.mobrow:hover,.mobrow:active{background:rgba(255,255,255,.04);color:var(--ink)}
+.mobrow.on{color:var(--ink);background:rgba(255,255,255,.05);box-shadow:inset 3px 0 0 var(--ink)}
+.mobico{display:inline-flex;width:18px;height:18px;flex:0 0 auto}
+.mobchev,.mobext{margin-left:auto;color:var(--muted);flex:0 0 auto}
+.mobfoot{display:flex;flex-direction:column;margin-top:12px;border:1px solid #262A30;border-radius:12px;overflow:hidden;background:#181B1F}
+.mobfoot .mobrow{font-size:14px;min-height:46px;padding:11px 12px}
+.mobfoot .mobrow:last-child{border-bottom:0}
+.mobblend .dot{flex:0 0 auto}
+.mobwallet-bal{margin-left:auto;font-size:13px;color:var(--ink)}
+.moblaunch{margin-top:14px;padding:13px 18px}
+
+/* In-app: hamburger + docked bottom bar at <= 720px */
+@media(max-width:720px){
+  body:not(.is-landing) .menubtn{display:inline-flex}
+  body:not(.is-landing){padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  :root .tabbar.glass.pill,
+  .tabbar{
+    position:fixed;left:0;right:0;bottom:0;z-index:40;
+    border-radius:0;border:0;border-top:1px solid var(--line);
+    background:rgba(18,20,24,.96);
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    box-shadow:none;
+    padding:6px 6px calc(8px + env(safe-area-inset-bottom));
+    gap:2px;justify-content:space-around;
+  }
+  .tabbar .lens{display:none!important}
+  .tabbar button{
+    flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    padding:7px 2px 6px;border-radius:10px;color:var(--muted);font-weight:600;font-size:11px;line-height:1.1;letter-spacing:.01em;
+    position:relative;
+  }
+  .tabbar .tabico{display:inline-flex;width:18px;height:18px}
+  .tabbar .tabico svg{display:block;width:18px;height:18px}
+  .tabbar button.on{color:var(--ink);background:rgba(255,255,255,.06)!important;box-shadow:none!important}
+  .tabbar button.on::before{content:"";position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:22px;height:2px;border-radius:0 0 2px 2px;background:var(--ink)}
+  #toast-root{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .nav{gap:8px}
+}
+/* Landing: hamburger at <= 960px (where the landing links collapse) */
+@media(max-width:960px){
+  body.is-landing .menubtn{display:inline-flex}
+}
+@media(max-width:360px){
+  .mobclubs{grid-template-columns:1fr}
+}
+/* While the drawer is open, keep the top bar (and its hamburger, now an ×) above the drawer so it still toggles the menu */
+body.menu-open .nav{z-index:55}
+body.menu-open .mobpanel{padding-top:calc(80px + env(safe-area-inset-top))}
+/* The top bar stays visible above the open drawer and its hamburger turns into the × close, so drop the drawer's duplicate header row */
+body.menu-open .mobhead{display:none}
+body.menu-open .mobpanel{padding-top:calc(76px + env(safe-area-inset-top))}
+body.menu-open .mobsearch{margin-top:2px}
+/* Mobile: long full contract addresses (Portfolio Blend pool, landing On-chain section) wrap instead of widening the page */
+@media(max-width:720px){
+  main a.mono{overflow-wrap:anywhere;word-break:break-all}
+  .lp-verify > div{min-width:0;max-width:100%}
+}

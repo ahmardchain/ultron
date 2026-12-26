@@ -201,13 +201,15 @@ function renderNav() {
       </div>
       <div class="spacer"></div>
       <button class="btn sm primary" data-go="#/markets">Launch app →</button>
+      ${menuBtnHTML()}
     `;
     $("#tabbar").innerHTML = "";
     $("#tabbar").style.display = "none";
+    syncMobDrawer();
     return;
   }
   $("#tabbar").style.display = "";
-  const links = [["markets", "Markets"], ["feed", "Feed"], ["news", "News"], ["portfolio", "Portfolio"], ["you", "You"]];
+  const links = [["markets", "Markets"], ["feed", "Feed"], ["news", "News"], ["portfolio", "Portfolio"]]; // "You" removed from nav: #/you stays reachable via the header wallet button
   const blend = S.chainErr ? "Blend: RPC error" : "Blend Yield Active";
   $("#nav").innerHTML = `
     <a class="brand" href="#/"><span class="mark">U</span>ULTRON</a>
@@ -218,9 +220,130 @@ function renderNav() {
     ${S.kp
       ? `<button class="btn sm walletbtn" data-go="#/you"><span class="mono">${fmt(C.fromStroops(S.balance))} USDC</span></button>`
       : `<button class="btn sm primary" data-demo title="${DEMO_TIP}">Try demo wallet</button>`}
+    ${menuBtnHTML()}
   `;
-  $("#tabbar").innerHTML = `<span class="lens" aria-hidden="true"></span>` + links.map(([k, l]) => `<button class="${pg === k || (pg === "club" && k === "markets") ? "on" : ""}" data-go="#/${k}">${l}</button>`).join("");
+  $("#tabbar").innerHTML = `<span class="lens" aria-hidden="true"></span>` + links.map(([k, l]) => {
+    const on = pg === k || (pg === "club" && k === "markets");
+    return `<button class="${on ? "on" : ""}" data-go="#/${k}"${on ? ' aria-current="page"' : ""}><span class="tabico" aria-hidden="true">${TAB_ICONS[k]}</span><span class="tablbl">${l}</span></button>`;
+  }).join("");
+  syncMobDrawer();
 }
+
+// ---------- Mobile menu: top-bar hamburger (#menubtn) + slide-down drawer (#mobdrawer) ----------
+const svgIcon = (paths) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const TAB_ICONS = {
+  markets: svgIcon('<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M3 20h18"/>'),
+  feed: svgIcon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  news: svgIcon('<path d="M4 5h13v14H5a1 1 0 0 1-1-1V5Z"/><path d="M17 9h3v9a1 1 0 0 1-3 0"/><path d="M7 9h7"/><path d="M7 12.5h7"/><path d="M7 16h4"/>'),
+  portfolio: svgIcon('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/>'),
+  you: svgIcon('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>'),
+};
+const MOB = { open: false, q: "" };
+function menuBtnHTML() {
+  return `<button type="button" class="menubtn" id="menubtn" aria-label="${MOB.open ? "Close menu" : "Open menu"}" aria-expanded="${MOB.open ? "true" : "false"}" aria-controls="mobdrawer"><svg class="mi-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg><svg class="mi-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg></button>`;
+}
+function mobClubHits() {
+  const q = MOB.q.trim().toLowerCase();
+  return CODES.filter((c) => !q || c.toLowerCase().includes(q) || TEAMS[c].name.toLowerCase().includes(q) || (TEAMS[c].league || "").toLowerCase().includes(q));
+}
+function mobClubRowsHTML() {
+  const hits = mobClubHits();
+  const cur = S.route.page === "club" ? S.route.arg : null;
+  return hits.length
+    ? hits.map((c) => `<button type="button" class="mobclub ${cur === c ? "on" : ""}" data-go="#/club/${c}">${clubShield(c, "xs")}<span class="mobclub-name"><b>$${c}</b> <span class="muted">${esc(TEAMS[c].name)}</span></span><span class="mono mobclub-px">${fmt(livePrice(c))}</span></button>`).join("")
+    : `<div class="muted mobnone">No club found</div>`;
+}
+function mobDrawerHTML() {
+  const pg = S.route.page;
+  const head = (title) => `<div class="mobhead"><span class="mobtitle">${title}</span><button type="button" class="mobclose" data-mobclose aria-label="Close menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg></button></div>`;
+  const ext = `<svg class="mobext" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>`;
+  const chev = `<svg class="mobchev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
+  if (pg === "landing") {
+    return `<div class="mobbackdrop" data-mobclose aria-hidden="true"></div>
+    <div class="mobpanel" role="dialog" aria-modal="true" aria-label="Menu">
+      ${head("Menu")}
+      <nav class="mobnav" aria-label="Landing">
+        <a class="mobrow" href="#lp-clubs"><span>Clubs</span>${chev}</a>
+        <a class="mobrow" href="#lp-how"><span>How it works</span>${chev}</a>
+        <a class="mobrow" href="#lp-verify"><span>On-chain</span>${chev}</a>
+        <a class="mobrow" href="https://github.com/ahmardchain/ultron" target="_blank" rel="noopener"><span>GitHub</span>${ext}</a>
+      </nav>
+      <button type="button" class="btn primary block moblaunch" data-go="#/markets">Launch app →</button>
+    </div>`;
+  }
+  const links = [["markets", "Markets"], ["feed", "Feed"], ["news", "News"], ["portfolio", "Portfolio"]]; // "You" removed from nav: #/you stays reachable via the header wallet button
+  const blend = S.chainErr ? "Blend: RPC error" : "Blend Yield Active";
+  return `<div class="mobbackdrop" data-mobclose aria-hidden="true"></div>
+  <div class="mobpanel" role="dialog" aria-modal="true" aria-label="Menu">
+    ${head("Menu")}
+    <label class="mobsearch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="mobsearch" type="search" placeholder="Find a club" autocomplete="off" enterkeyhint="go" value="${esc(MOB.q)}" aria-label="Find a club"/></label>
+    <div class="mobclubs" id="mobclubs">${mobClubRowsHTML()}</div>
+    <nav class="mobnav" aria-label="App">
+      ${links.map(([k, l]) => { const on = pg === k || (pg === "club" && k === "markets"); return `<button type="button" class="mobrow ${on ? "on" : ""}" data-go="#/${k}"${on ? ' aria-current="page"' : ""}><span class="mobico">${TAB_ICONS[k]}</span><span>${l}</span>${chev}</button>`; }).join("")}
+    </nav>
+    <div class="mobfoot">
+      <a class="mobrow mobblend" href="${C.EXPLORER_CONTRACT(C.BLEND_POOL)}" target="_blank" rel="noopener" title="Blend testnet pool ${C.BLEND_POOL}"><span class="dot"></span><span>${blend} · <span class="mono">${short(C.BLEND_POOL, 4)}</span></span>${ext}</a>
+      ${S.kp
+        ? `<button type="button" class="mobrow mobwallet" data-go="#/you"><span class="mobico">${TAB_ICONS.you}</span><span>Wallet</span><span class="mono mobwallet-bal">${fmt(C.fromStroops(S.balance))} USDC</span></button>`
+        : `<button type="button" class="mobrow mobwallet" data-demo title="${DEMO_TIP}"><span class="mobico">${TAB_ICONS.you}</span><span>Try demo wallet</span>${chev}</button>`}
+    </div>
+  </div>`;
+}
+function syncMobBtn() {
+  const b = $("#menubtn"); if (!b) return;
+  b.setAttribute("aria-expanded", MOB.open ? "true" : "false");
+  b.setAttribute("aria-label", MOB.open ? "Close menu" : "Open menu");
+  b.classList.toggle("open", MOB.open);
+}
+function syncMobDrawer() {
+  const d = $("#mobdrawer"); if (!d) return;
+  if (!MOB.open) { d.hidden = true; d.innerHTML = ""; document.body.classList.remove("menu-open"); syncMobBtn(); return; }
+  const ae = document.activeElement;
+  const keepFocus = ae && ae.id === "mobsearch";
+  const caret = keepFocus ? ae.selectionStart : null;
+  d.hidden = false;
+  d.dataset.mode = S.route.page === "landing" ? "landing" : "app";
+  d.innerHTML = mobDrawerHTML();
+  document.body.classList.add("menu-open");
+  if (keepFocus) { const i = $("#mobsearch"); if (i) { i.focus({ preventScroll: true }); try { i.setSelectionRange(caret, caret); } catch {} } }
+  syncMobBtn();
+}
+function openMobDrawer() {
+  MOB.open = true; MOB.q = "";
+  syncMobDrawer();
+  const c = $("#mobdrawer .mobclose"); if (c) c.focus({ preventScroll: true });
+}
+function closeMobDrawer(refocus = false) {
+  if (!MOB.open) return;
+  MOB.open = false; MOB.q = "";
+  syncMobDrawer();
+  if (refocus) { const b = $("#menubtn"); if (b) b.focus({ preventScroll: true }); }
+}
+document.addEventListener("click", (ev) => {
+  if (ev.target.closest("#menubtn")) { if (MOB.open) closeMobDrawer(true); else openMobDrawer(); return; }
+  if (!MOB.open) return;
+  if (ev.target.closest("[data-mobclose]")) { closeMobDrawer(true); return; }
+  // Any menu row, club result, link or demo-wallet action closes the drawer.
+  if (ev.target.closest("#mobdrawer a, #mobdrawer button")) closeMobDrawer(false);
+});
+document.addEventListener("input", (ev) => {
+  if (ev.target.id !== "mobsearch") return;
+  MOB.q = ev.target.value;
+  const box = $("#mobclubs"); if (box) box.innerHTML = mobClubRowsHTML();
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && MOB.open) { closeMobDrawer(true); return; }
+  if (ev.key === "Enter" && ev.target.id === "mobsearch") {
+    const first = $("#mobclubs [data-go]");
+    if (first) { closeMobDrawer(false); go(first.dataset.go); }
+  }
+});
+window.addEventListener("hashchange", () => closeMobDrawer(false));
+window.addEventListener("resize", () => {
+  if (!MOB.open) return;
+  const b = $("#menubtn");
+  if (!b || getComputedStyle(b).display === "none") closeMobDrawer(false);
+});
 
 // Sliding glass lenses: remember each lens position before a re-render, then glide from it.
 const lensPrev = {};
@@ -873,12 +996,12 @@ function updateTicketNumbers() {
   loadWallet();
   render();
   if (landingAnchor()) setTimeout(() => scrollToAnchor(landingAnchor()), 50);
-  const safeRender = () => { const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement; if (!keep) render(); };
+  const safeRender = () => { const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement || $("#mobsearch") === document.activeElement; if (!keep) render(); };
   const pChain = refreshChain().then(safeRender);
   const pWallet = refreshWallet().then(ensureUsdc).then(safeRender);
   const pFix = refreshFixtures().then((ok) => { if (ok) { resetTimelineCache(); safeRender(); } });
   await Promise.all([pChain, pWallet, pFix]);
-  setInterval(() => { refreshFixtures().then((ok) => { if (ok) { resetTimelineCache(); const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement; if (!keep) render(); } }); }, 60000);
+  setInterval(() => { refreshFixtures().then((ok) => { if (ok) { resetTimelineCache(); const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement || $("#mobsearch") === document.activeElement; if (!keep) render(); } }); }, 60000);
   setInterval(() => { document.querySelectorAll(".fxcd").forEach((el) => { const card = el.closest("[data-go]"); const c = card && (card.dataset.go || "").split("/")[2]; if (c && TEAMS[c]) el.textContent = koCountdown(TEAMS[c].next); }); }, 1000);
-  setInterval(async () => { if (S.busy) return; await Promise.all([refreshChain(), refreshWallet()]); syncHeaderBalance(); { const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement; if (!keep) render(); } }, 20000);
+  setInterval(async () => { if (S.busy) return; await Promise.all([refreshChain(), refreshWallet()]); syncHeaderBalance(); { const keep = $("#amt") === document.activeElement || $("#clubsearch") === document.activeElement || $("#mobsearch") === document.activeElement; if (!keep) render(); } }, 20000);
 })();

@@ -718,22 +718,152 @@ function positionsTable(list, all = false) {
   </tbody></table></div>`;
 }
 
+let pfTab = "open";
+
+function pfOpened(p) {
+  const t = Number(p.opened_at);
+  if (!Number.isFinite(t) || t <= 0) return "";
+  return new Date(t * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+function pfSideTag(p) {
+  const sh = isShort(p);
+  return `<span class="tag ${sh ? "L" : "W"}">${sh ? "SHORT" : "LONG"} ${p.leverage_x}×</span>`;
+}
+function pfClub(code) {
+  const name = TEAMS[code]?.name || code;
+  return `<a class="pfclub" href="#/club/${code}">${clubShield(code, "sm")}<span class="pfclub-t"><b>$${code}</b><small class="muted">${esc(name)}</small></span></a>`;
+}
+
+function pfOpenList(list) {
+  const rows = list.map((p) => {
+    const code = ID2CODE[p.club_id]; const e = pnlEstimate(p);
+    const margin = Number(p.collateral) / 1e7;
+    const pct = margin > 0 ? (e.pnl / margin) * 100 : 0;
+    const entry = fmt(Number(p.entry_price) / 1e7), mark = fmt(livePrice(code));
+    const cls = Math.abs(e.pnl) < 0.005 ? "" : e.pnl > 0 ? "up" : "down";
+    return { p, code, e, margin, pct, entry, mark, cls };
+  });
+  const table = `<div class="pf-tablewrap"><table class="table pf-table"><thead><tr><th>Club</th><th>Side</th><th class="r">Margin</th><th class="r">Entry → Mark</th><th class="r">Est. PnL</th><th></th></tr></thead><tbody>
+  ${rows.map(({ p, code, e, margin, pct, entry, mark, cls }) => `<tr>
+    <td>${pfClub(code)}</td>
+    <td>${pfSideTag(p)}</td>
+    <td class="num r">${fmt(margin)} <span class="muted">USDC</span></td>
+    <td class="num r">${entry} <span class="muted">→</span> ${mark}</td>
+    <td class="num r ${cls}">${fmtPnl(e.pnl)}<small class="pfpct">${fmtPnl(pct)}%</small></td>
+    <td class="r"><button class="btn sm" data-close="${p.id}">Close</button></td></tr>`).join("")}
+  </tbody></table></div>`;
+  const cards = `<div class="pf-cards">${rows.map(({ p, code, e, margin, pct, entry, mark, cls }) => `<article class="pf-card">
+    <div class="pf-card-top">${pfClub(code)}${pfSideTag(p)}<span class="mono pf-card-pnl ${cls}">${fmtPnl(e.pnl)}<small>${fmtPnl(pct)}%</small></span></div>
+    <dl class="pf-card-grid">
+      <div><dt>Margin</dt><dd class="mono">${fmt(margin)} <span class="muted">USDC</span></dd></div>
+      <div><dt>Entry → Mark</dt><dd class="mono">${entry} <span class="muted">→</span> ${mark}</dd></div>
+    </dl>
+    <div class="pf-card-foot"><span class="muted mono">#${p.id}${pfOpened(p) ? " · " + esc(pfOpened(p)) : ""}</span><button class="btn sm" data-close="${p.id}">Close</button></div>
+  </article>`).join("")}</div>`;
+  return table + cards;
+}
+
+function pfHistoryList(list) {
+  const table = `<div class="pf-tablewrap"><table class="table pf-table"><thead><tr><th>Club</th><th>Side</th><th class="r">Margin</th><th class="r">Entry</th><th class="r">Opened</th><th class="r">Status</th></tr></thead><tbody>
+  ${list.map((p) => { const code = ID2CODE[p.club_id]; return `<tr>
+    <td>${pfClub(code)}</td>
+    <td>${pfSideTag(p)}</td>
+    <td class="num r">${fmt(Number(p.collateral) / 1e7)} <span class="muted">USDC</span></td>
+    <td class="num r">${fmt(Number(p.entry_price) / 1e7)}</td>
+    <td class="num r muted">${esc(pfOpened(p)) || "—"}</td>
+    <td class="r"><span class="tag D">CLOSED · #${p.id}</span></td></tr>`; }).join("")}
+  </tbody></table></div>`;
+  const cards = `<div class="pf-cards">${list.map((p) => { const code = ID2CODE[p.club_id]; return `<article class="pf-card">
+    <div class="pf-card-top">${pfClub(code)}${pfSideTag(p)}<span class="tag D" style="margin-left:auto">CLOSED</span></div>
+    <dl class="pf-card-grid">
+      <div><dt>Margin</dt><dd class="mono">${fmt(Number(p.collateral) / 1e7)} <span class="muted">USDC</span></dd></div>
+      <div><dt>Entry</dt><dd class="mono">${fmt(Number(p.entry_price) / 1e7)}</dd></div>
+    </dl>
+    <div class="pf-card-foot"><span class="muted mono">#${p.id}${pfOpened(p) ? " · opened " + esc(pfOpened(p)) : ""}</span></div>
+  </article>`; }).join("")}</div>`;
+  return table + cards;
+}
+
+function pfEmpty(title, copy, cta) {
+  return `<div class="pf-empty" role="status"><b>${title}</b><p>${copy}</p>${cta}</div>`;
+}
+
 function renderPortfolio() {
+  const hasWallet = !!S.kp;
   const open = S.positions.filter((p) => p.open);
+  const closed = S.positions.filter((p) => !p.open).reverse();
+  const cash = hasWallet ? C.fromStroops(S.balance) : 0;
   const margin = open.reduce((a, p) => a + Number(p.collateral) / 1e7, 0);
   const pnl = open.reduce((a, p) => a + pnlEstimate(p).pnl, 0);
-  app.innerHTML = `
-  <div class="section-title" style="margin-top:0"><h2>Portfolio</h2>${S.kp ? `<span class="chip glass-inner mono">${short(S.kp.publicKey(), 6)}</span>` : `<button class="btn sm primary" data-demo title="${DEMO_TIP}">Try demo wallet</button>`}</div>
-  <section class="stats" style="grid-template-columns:repeat(4,1fr)">
-    <div class="stat glass panel"><span class="muted" style="font-size:12px">Cash to trade</span><b>${fmt(C.fromStroops(S.balance))} USDC</b></div>
-    <div class="stat glass panel"><span class="muted" style="font-size:12px">In open trades</span><b>${fmt(margin)} USDC</b></div>
-    <div class="stat glass panel"><span class="muted" style="font-size:12px">Est. open PnL</span><b class="${pnl >= 0 ? "up" : "down"}">${fmtPnl(pnl)} USDC</b></div>
-    <div class="stat glass panel"><span class="muted" style="font-size:12px">Open positions</span><b>${open.length} / 8 clubs</b></div>
+  const equity = cash + margin + pnl;
+  const pnlPct = margin > 0 ? (pnl / margin) * 100 : 0;
+  const activeClubs = new Set(open.map((p) => p.club_id)).size;
+  const pnlCls = pnl > 0 ? "up" : pnl < 0 ? "down" : "";
+  const tab = pfTab === "history" ? "history" : "open";
+  const dash = "—";
+
+  const actions = hasWallet
+    ? `<a class="pf-addr mono" href="#/you" title="Wallet, contracts and proof details">${short(S.kp.publicKey(), 6)}</a>
+       <button class="btn sm" id="refund">Get testnet USDC</button>
+       <a class="btn sm primary" href="#/markets">Trade clubs →</a>`
+    : `<button class="btn sm primary" data-demo title="${DEMO_TIP}">Try demo wallet</button>
+       <a class="btn sm" href="#/markets">Trade clubs →</a>`;
+
+  let body;
+  if (!hasWallet) {
+    body = pfEmpty("Your portfolio starts here", "Create a demo wallet in one click to get 1,000 testnet USDC and start trading clubs.", `<button class="btn sm primary" data-demo title="${DEMO_TIP}">Try demo wallet</button>`);
+  } else if (tab === "open") {
+    body = open.length ? pfOpenList([...open].reverse())
+      : pfEmpty("No open positions", "Pick a club and go long or short. Your margin earns Blend yield while the trade is open.", `<a class="btn sm primary" href="#/markets">Explore markets →</a>`);
+  } else {
+    body = closed.length ? pfHistoryList(closed)
+      : pfEmpty("No closed positions yet", "Positions you close will be listed here, read straight from the contract.", `<a class="btn sm" href="#/markets">Explore markets →</a>`);
+  }
+
+  const pool = C.BLEND_POOL || "";
+  app.innerHTML = `<div class="pf">
+  <div class="pf-head"><h2>Portfolio</h2><span class="muted">Your account on Stellar testnet</span></div>
+
+  <section class="pf-hero glass panel">
+    <div class="pf-hero-main">
+      <div class="pf-eyebrow"><span>Total account value</span><span class="pf-net">Stellar testnet</span></div>
+      <div class="pf-equity-row">
+        <div class="pf-equity mono">${hasWallet ? fmt(equity) : dash}<span class="pf-unit">USDC</span></div>
+        ${hasWallet ? `<span class="pf-pnl mono ${pnlCls}">${fmtPnl(pnl)} <span class="pf-pnl-pct">(${fmtPnl(pnlPct)}%)</span></span>` : ""}
+      </div>
+      <p class="pf-hero-note muted">${hasWallet ? "Available cash + margin in open trades + estimated open PnL." : "No wallet yet. Create a demo wallet to see your live balance and positions."}</p>
+    </div>
+    <div class="pf-actions">${actions}</div>
   </section>
-  <div class="panel glass" style="margin-top:16px"><div class="kicker">Positions · read from contract</div><div style="margin-top:8px">${S.kp ? positionsTable([...S.positions].reverse(), true) : `<div class="empty glass-inner">Create a demo wallet to trade.</div>`}</div></div>
-  <div class="panel glass" style="margin-top:16px"><div class="kicker">Blend yield</div>
-    <p style="margin:8px 0 4px"><span class="chip glass-inner"><span class="dot"></span>Blend Yield Active</span></p>
-    <p class="muted" style="font-size:13.5px;line-height:1.5">Open-position margin is supplied to the Blend testnet pool <a class="mono" href="${C.EXPLORER_CONTRACT(C.BLEND_POOL)}" target="_blank" rel="noopener">${C.BLEND_POOL}</a> and withdrawn with accrued interest when you close. The market currently holds <b class="mono">${S.blendB === null ? "—" : fmt(Number(S.blendB) / 1e7, 4)}</b> Blend bTokens for all traders.${S.blendReserve ? ` USDC supply rate (b_rate): <span class="mono">${(Number(S.blendReserve.data.b_rate) / 1e12).toFixed(7)}</span>.` : ""}</p></div>`;
+
+  <section class="pf-metrics" aria-label="Account breakdown">
+    <div class="pf-metric glass"><span class="pf-label">Available cash</span><b class="mono">${hasWallet ? fmt(cash) : dash}<small>USDC</small></b></div>
+    <div class="pf-metric glass"><span class="pf-label">In open trades</span><b class="mono">${hasWallet ? fmt(margin) : dash}<small>USDC</small></b></div>
+    <div class="pf-metric glass"><span class="pf-label">Open PnL</span><b class="mono ${hasWallet ? pnlCls : ""}">${hasWallet ? fmtPnl(pnl) : dash}<small>USDC</small></b></div>
+    <div class="pf-metric glass"><span class="pf-label">Active clubs</span><b class="mono">${hasWallet ? activeClubs : dash}<small>/ ${CODES.length} clubs</small></b></div>
+  </section>
+
+  <section class="pf-positions glass panel">
+    <div class="pf-pos-head">
+      <div class="pf-tabs" role="tablist" aria-label="Positions">
+        <button type="button" role="tab" class="pf-tab ${tab === "open" ? "on" : ""}" aria-selected="${tab === "open"}" data-pftab="open">Open <span class="pf-count">${hasWallet ? open.length : 0}</span></button>
+        <button type="button" role="tab" class="pf-tab ${tab === "history" ? "on" : ""}" aria-selected="${tab === "history"}" data-pftab="history">History <span class="pf-count">${hasWallet ? closed.length : 0}</span></button>
+      </div>
+      <span class="muted pf-src">Read from contract</span>
+    </div>
+    <div role="tabpanel">${body}</div>
+  </section>
+
+  <section class="pf-blend glass panel">
+    <div class="pf-blend-head"><div class="kicker">Blend yield</div><span class="chip glass-inner pf-blend-pill"><span class="dot"></span>Blend Yield Active</span></div>
+    <p class="pf-blend-copy muted">Margin on open positions is supplied to the Blend testnet pool and withdrawn with accrued interest when you close.</p>
+    <div class="pf-blend-stats">
+      <div><span class="pf-label">Market bTokens</span><b class="mono">${S.blendB === null ? dash : fmt(Number(S.blendB) / 1e7, 4)}</b><small class="muted">held for all traders</small></div>
+      <div><span class="pf-label">USDC b_rate</span><b class="mono">${S.blendReserve ? (Number(S.blendReserve.data.b_rate) / 1e12).toFixed(7) : dash}</b><small class="muted">Blend supply index</small></div>
+    </div>
+    <div class="pf-blend-pool"><span class="pf-label">Blend pool</span><a class="mono" href="${C.EXPLORER_CONTRACT(pool)}" target="_blank" rel="noopener" title="${pool}">${short(pool, 6)} ↗</a></div>
+  </section>
+  </div>`;
 }
 
 function renderFeed() {
@@ -944,7 +1074,7 @@ document.addEventListener("click", (ev) => { if (!ev.target.closest(".searchwrap
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { const b = $("#searchres"); if (b) b.hidden = true; } if (ev.key === "Enter" && ev.target.id === "clubsearch") { const first = $("#searchres [data-go]"); if (first) { S.q = ""; go(first.dataset.go); } } });
 
 document.addEventListener("click", async (ev) => {
-  const el = ev.target.closest("[data-go],[data-demo],[data-hero],[data-hrange],[data-zlvl],[data-reset],[data-zoomgame],[data-unzoom],[data-vote],[data-trade],[data-league],[data-newsclub],[data-newsrefresh],[data-side],[data-amt],[data-range],[data-close],[data-guard],[data-sheet-action],[data-close-sheet],#place,#refund,#newwallet");
+  const el = ev.target.closest("[data-go],[data-demo],[data-hero],[data-hrange],[data-zlvl],[data-reset],[data-zoomgame],[data-unzoom],[data-vote],[data-trade],[data-league],[data-newsclub],[data-newsrefresh],[data-side],[data-amt],[data-range],[data-close],[data-guard],[data-sheet-action],[data-close-sheet],#place,#refund,#newwallet,[data-pftab]");
   if (!el) return;
   if (el.hasAttribute("data-close-sheet") && ev.target === el) return closeSheet();
   if (el.dataset.sheetAction !== undefined) { const a = el.dataset.sheetAction; closeSheet(); if (a !== "close") go(a); return; }
@@ -960,6 +1090,7 @@ document.addEventListener("click", async (ev) => {
   if (el.hasAttribute("data-demo")) { el.disabled = true; try { await createDemoWallet(); } catch (e) { toast(e.message); } render(); return; }
   if (el.dataset.league) { S.league = el.dataset.league; return render(); }
   if (el.dataset.newsclub) { S.newsClub = el.dataset.newsclub; return render(); }
+  if (el.dataset.pftab) { pfTab = el.dataset.pftab === "history" ? "history" : "open"; return render(); }
   if (el.hasAttribute("data-newsrefresh")) { refreshNews().then(() => { if (S.route.page === "news") render(); }); return render(); }
   if (el.dataset.side) { S.ticket.side = el.dataset.side; return render(); }
   if (el.dataset.amt) { const v = el.dataset.amt; S.ticket.amount = v === "max" ? Math.max(0, Math.floor(C.fromStroops(S.balance) - 2)) : Number(v); return render(); }

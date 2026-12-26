@@ -2,6 +2,7 @@ import MD from "./market-data.json";
 import * as C from "./chain.js";
 import { chartBlockHTML, drawMatchChart, resetTimelineCache } from "./chart.js";
 import { refreshFixtures, LIVE } from "./fixtures-live.js";
+import { refreshNews, NEWS } from "./news-live.js";
 import { clubShield, opponentShield } from "./shields.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -83,6 +84,7 @@ const S = {
   cz: { zoom: null, level: 1 },
   q: "",
   votes: JSON.parse(localStorage.getItem("ultron-votes") || "{}"),
+  newsClub: "All",
   busy: false,
 };
 
@@ -205,7 +207,7 @@ function renderNav() {
     return;
   }
   $("#tabbar").style.display = "";
-  const links = [["markets", "Markets"], ["feed", "Feed"], ["portfolio", "Portfolio"], ["you", "You"]];
+  const links = [["markets", "Markets"], ["feed", "Feed"], ["news", "News"], ["portfolio", "Portfolio"], ["you", "You"]];
   const blend = S.chainErr ? "Blend: RPC error" : "Blend Yield Active";
   $("#nav").innerHTML = `
     <a class="brand" href="#/"><span class="mark">U</span>ULTRON</a>
@@ -275,6 +277,7 @@ function render() {
   else if (page === "club" && TEAMS[arg]) renderClub(arg);
   else if (page === "portfolio") renderPortfolio();
   else if (page === "feed") renderFeed();
+  else if (page === "news") renderNews();
   else if (page === "you") renderYou();
   else renderMarkets();
   placeLenses();
@@ -623,6 +626,65 @@ function renderFeed() {
   <p class="notice">${LIVE.ok ? "Results, dates and opponents come live from ESPN's public football API (via /api/fixtures)." : "Results are the saved ESPN snapshot of real 2026-27 matches (live feed unavailable right now)."} Price moves are the prototype's modeled reactions. Prices and paused states are live from the contract.</p></aside></div>`;
 }
 
+function newsAgo(iso) {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)}d ago`;
+  return new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+function newsDate(iso) {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+}
+function newsCard(a) {
+  const clubs = (a.clubs || []).filter((c) => TEAMS[c]);
+  const badges = clubs.map((c) => `<span class="nbadge">${clubShield(c, "xs")}<b>$${c}</b></span>`).join("");
+  const trades = clubs.map((c) => `<button class="ntrade" data-go="#/club/${c}">Trade $${c} →</button>`).join("");
+  return `<article class="ncard glass">
+    ${a.image ? `<a class="nimg" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true"><img src="${esc(a.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"/></a>` : ""}
+    <div class="nbody">
+      <div class="nmeta">${badges}<span class="muted ntime" title="${esc(newsDate(a.published))}">${esc(newsAgo(a.published))}</span><span class="muted nsrc">· ${esc(a.source || "ESPN")}${a.type === "Media" ? " video" : ""}</span></div>
+      <a class="nhead" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.headline)}</a>
+      ${a.description ? `<p class="ndesc">${esc(a.description)}</p>` : ""}
+      <div class="nfoot">${trades}<a class="nread muted" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">Read on ESPN ↗</a></div>
+    </div>
+  </article>`;
+}
+function renderNews() {
+  if (NEWS.status === "idle") refreshNews().then(() => { if (S.route.page === "news") render(); });
+  const filter = S.newsClub === "All" || TEAMS[S.newsClub] ? S.newsClub : "All";
+  const all = NEWS.articles;
+  const list = filter === "All" ? all : all.filter((a) => (a.clubs || []).includes(filter));
+  const count = (c) => (c === "All" ? all.length : all.filter((a) => (a.clubs || []).includes(c)).length);
+  const loaded = NEWS.status === "ok" || NEWS.status === "refreshing";
+  const pills = ["All", ...CODES].map((c) => `<button class="fchip ${filter === c ? "on" : ""}" data-newsclub="${c}">${c === "All" ? "All" : "$" + c}${loaded ? ` <span class="ncount">${count(c)}</span>` : ""}</button>`).join("");
+  const busy = NEWS.status === "loading" || NEWS.status === "refreshing";
+  const failed = Object.keys(NEWS.errors || {});
+  let body;
+  if (NEWS.status === "idle" || NEWS.status === "loading") {
+    body = `<div class="panel glass empty"><span class="spin"></span>Loading live headlines from ESPN…</div>`;
+  } else if (NEWS.status === "error") {
+    body = `<div class="panel glass empty"><b>Couldn't load live news from ESPN.</b><div style="margin-top:6px;font-size:13px">${esc(NEWS.error || "Unknown error")}</div><div style="margin-top:14px"><button class="btn sm" data-newsrefresh>Try again</button></div></div>`;
+  } else if (!list.length) {
+    body = `<div class="panel glass empty">No ESPN headlines for ${filter === "All" ? "the 8 clubs" : "$" + filter} right now.</div>`;
+  } else {
+    body = `<div class="nlist">${list.map(newsCard).join("")}</div>`;
+  }
+  const stamp = NEWS.fetchedAt ? `Updated ${esc(newsAgo(NEWS.fetchedAt))}` : "";
+  app.innerHTML = `<div class="newshead">
+    <div><h2 class="newstitle">Club News</h2><div class="muted" style="font-size:13px">Live via ESPN · headlines for the 8 listed clubs${stamp ? " · " + stamp : ""}${NEWS.error && loaded ? " · last refresh failed" : ""}</div></div>
+    <button class="btn sm" data-newsrefresh ${busy ? "disabled" : ""}>${busy && loaded ? `<span class="spin"></span>` : ""}Refresh</button>
+  </div>
+  <div class="filters newsfilters" role="tablist" aria-label="Filter news by club">${pills}</div>
+  ${failed.length && loaded ? `<p class="notice" style="margin:0 4px 10px">ESPN did not answer for ${failed.map((c) => "$" + esc(c)).join(", ")} this time.</p>` : ""}
+  ${body}
+  ${loaded && list.length ? `<p class="notice">Headlines, summaries and images are ESPN's, fetched live from ESPN's public soccer news API${NEWS.via === "/api/news" ? " through /api/news" : ""}. Stories open on espn.com.</p>` : ""}`;
+}
+
 function renderYou() {
   const p = C.PROOF;
   app.innerHTML = `<div class="section-title" style="margin-top:0"><h2>You</h2></div>
@@ -759,7 +821,7 @@ document.addEventListener("click", (ev) => { if (!ev.target.closest(".searchwrap
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { const b = $("#searchres"); if (b) b.hidden = true; } if (ev.key === "Enter" && ev.target.id === "clubsearch") { const first = $("#searchres [data-go]"); if (first) { S.q = ""; go(first.dataset.go); } } });
 
 document.addEventListener("click", async (ev) => {
-  const el = ev.target.closest("[data-go],[data-demo],[data-hero],[data-hrange],[data-zlvl],[data-reset],[data-zoomgame],[data-unzoom],[data-vote],[data-trade],[data-league],[data-side],[data-amt],[data-range],[data-close],[data-guard],[data-sheet-action],[data-close-sheet],#place,#refund,#newwallet");
+  const el = ev.target.closest("[data-go],[data-demo],[data-hero],[data-hrange],[data-zlvl],[data-reset],[data-zoomgame],[data-unzoom],[data-vote],[data-trade],[data-league],[data-newsclub],[data-newsrefresh],[data-side],[data-amt],[data-range],[data-close],[data-guard],[data-sheet-action],[data-close-sheet],#place,#refund,#newwallet");
   if (!el) return;
   if (el.hasAttribute("data-close-sheet") && ev.target === el) return closeSheet();
   if (el.dataset.sheetAction !== undefined) { const a = el.dataset.sheetAction; closeSheet(); if (a !== "close") go(a); return; }
@@ -774,6 +836,8 @@ document.addEventListener("click", async (ev) => {
   if (el.dataset.go) return go(el.dataset.go);
   if (el.hasAttribute("data-demo")) { el.disabled = true; try { await createDemoWallet(); } catch (e) { toast(e.message); } render(); return; }
   if (el.dataset.league) { S.league = el.dataset.league; return render(); }
+  if (el.dataset.newsclub) { S.newsClub = el.dataset.newsclub; return render(); }
+  if (el.hasAttribute("data-newsrefresh")) { refreshNews().then(() => { if (S.route.page === "news") render(); }); return render(); }
   if (el.dataset.side) { S.ticket.side = el.dataset.side; return render(); }
   if (el.dataset.amt) { const v = el.dataset.amt; S.ticket.amount = v === "max" ? Math.max(0, Math.floor(C.fromStroops(S.balance) - 2)) : Number(v); return render(); }
   if (el.dataset.range) { S.range = el.dataset.range; return render(); }

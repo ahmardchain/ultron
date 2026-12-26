@@ -581,3 +581,33 @@ main{max-width:1320px}
 .kv.clubaddr{gap:10px;align-items:flex-start}
 .kv.clubaddr > span:first-child{flex:0 0 auto}
 .kv.clubaddr > span.mono{font-size:11px;min-width:0;text-align:right;overflow-wrap:anywhere;word-break:break-all}
+
+/* News tab (#/news): flat editorial list of live ESPN headlines */
+.newshead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 4px 14px}
+.newstitle{font-size:26px;margin:0 0 4px;letter-spacing:-.015em}
+.newsfilters{margin:0 0 14px}
+.newsfilters .ncount{font-family:var(--mono);font-size:11px;opacity:.65;margin-left:2px}
+.nlist{display:flex;flex-direction:column;gap:10px;max-width:none}
+.ncard{display:grid;grid-template-columns:200px 1fr;gap:18px;padding:14px;border-radius:var(--r-inner)}
+.ncard:not(:has(.nimg)){grid-template-columns:1fr}
+.nimg{display:block;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#1D2026;align-self:start}
+.nimg img{display:block;width:100%;height:100%;object-fit:cover}
+.nbody{min-width:0;display:flex;flex-direction:column}
+.nmeta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;font-size:12px;margin-bottom:6px}
+.nbadge{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11px;padding:2px 8px 2px 4px;border-radius:9999px;border:1px solid #2A2F37;background:#1D2026}
+.ntime{font-family:var(--mono);font-size:11.5px}
+.nsrc{font-size:12px}
+.nhead{font-size:17.5px;font-weight:600;line-height:1.3;letter-spacing:-.005em;text-decoration:none}
+.nhead:hover{text-decoration:underline;text-underline-offset:3px}
+.ndesc{margin:6px 0 0;color:var(--muted);font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nfoot{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:10px}
+.ntrade{border:0;background:transparent;padding:0;font-size:13px;font-weight:600;color:var(--ink);text-decoration:underline;text-decoration-color:#3A404A;text-underline-offset:3px}
+.ntrade:hover{text-decoration-color:var(--ink)}
+.nread{font-size:12.5px;text-decoration:none;margin-left:auto}
+.nread:hover{color:var(--ink)}
+@media(max-width:720px){
+  .ncard{grid-template-columns:1fr;gap:12px;padding:12px}
+  .nhead{font-size:16px}
+  .newshead{align-items:flex-start}
+  .tabbar button{font-size:12.5px;padding:10px 2px}
+}

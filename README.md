@@ -12,7 +12,13 @@
 | **Built for** | [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) |
 | **Network** | Stellar testnet, Protocol 30. No real money. |
 
-![Arsenal's page in Ultron, with the price chart, past matches and the Long/Short ticket](evidence/screenshot-club.png)
+![Markets: Arsenal's price chart with past match scores, the next match's win, draw and loss targets, and the Long and Short buttons](evidence/screenshot-club.png)
+
+![Markets, lower section: the eight listed clubs with prices, sparklines and Long/Short buttons, and recent match results on the feed](evidence/screenshot.png)
+
+![Portfolio for the demo wallet: total value, 30-day chart, three open testnet positions and the account sidebar](evidence/screenshot-portfolio.png)
+
+![Club News: live ESPN headlines for the eight listed clubs, with club filters](evidence/screenshot-news.png)
 
 ## Try it in 2 minutes
 

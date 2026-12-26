@@ -1,73 +1,137 @@
-// Original flat editorial geometric SVG monogram shields for Ultron.
-// Zero third-party logos or external image assets.
+// Real football club crests, served from web/public/c/.
+// Restored from the crest set removed in d7237f3 (Dec 24, 2026). Opponents without a stored crest
+// (Milizac, CE Europa) fall back to their initials.
 
-const CLUB_KITS = {
-  ARS: { bg: "#C8102E", accent: "#F5F5F4", text: "#FFFFFF", border: "#9B0C23", pattern: "stripe" },
-  LIV: { bg: "#B91C1C", accent: "#FDE047", text: "#FFFFFF", border: "#7F1D1D", pattern: "band" },
-  MCI: { bg: "#6CABDD", accent: "#1C2C5B", text: "#0F172A", border: "#1C2C5B", pattern: "band" },
-  CHE: { bg: "#034694", accent: "#FFFFFF", text: "#FFFFFF", border: "#022C5E", pattern: "stripe" },
-  RMA: { bg: "#F8FAFC", accent: "#D4AF37", text: "#111827", border: "#CBD5E1", pattern: "sash" },
-  BAR: { bg: "#004D98", accent: "#A50044", text: "#FFFFFF", border: "#003366", pattern: "split" },
-  BAY: { bg: "#DC052D", accent: "#0066B2", text: "#FFFFFF", border: "#9E0420", pattern: "band" },
-  PSG: { bg: "#004170", accent: "#DA291C", text: "#FFFFFF", border: "#002B4D", pattern: "stripe" },
+const CLUB_CRESTS = {
+  ARS: "c/arsenal.png",
+  LIV: "c/liverpool.png",
+  MCI: "c/manchester-city.png",
+  CHE: "c/chelsea.png",
+  RMA: "c/real-madrid.png",
+  BAR: "c/barcelona.png",
+  BAY: "c/bayern-munchen.png",
+  PSG: "c/paris-saint-germain.png",
 };
 
-const OPP_PALETTE = [
-  { bg: "#1E293B", accent: "#94A3B8", text: "#F8FAFC", border: "#334155" },
-  { bg: "#14532D", accent: "#86EFAC", text: "#F0FDF4", border: "#166534" },
-  { bg: "#7C2D12", accent: "#FDBA74", text: "#FFF7ED", border: "#9A3412" },
-  { bg: "#312E81", accent: "#A5B4FC", text: "#EEF2FF", border: "#3730A3" },
-  { bg: "#4C1D95", accent: "#C4B5FD", text: "#F5F3FF", border: "#5B21B6" },
-  { bg: "#831843", accent: "#F9A8D4", text: "#FDF2F8", border: "#9D174D" },
-  { bg: "#134E4A", accent: "#5EEAD4", text: "#F0FDFA", border: "#115E59" },
-  { bg: "#713F12", accent: "#FDE047", text: "#FEFCE8", border: "#854D0E" },
-];
+const OPP_CRESTS = {
+  "1. FC Köln": "c/1-fc-koln.png",
+  "Alavés": "c/alaves.png",
+  "Angers": "c/angers.png",
+  "Arsenal": "c/arsenal.png",
+  "Aston Villa": "c/aston-villa.png",
+  "Athletic": "c/athletic-club.png",
+  "Atlético": "c/atletico-madrid.png",
+  "Barcelona": "c/barcelona.png",
+  "Bayern": "c/bayern-munchen.png",
+  "Bournemouth": "c/bournemouth.png",
+  "Bradford City": "c/bradford-city.png",
+  "Brentford": "c/brentford.png",
+  "Celta Vigo": "c/celta-vigo.png",
+  "Chelsea": "c/chelsea.png",
+  "Club Brugge": "c/club-brugge.png",
+  "Como": "c/como.png",
+  "Concarneau": "c/concarneau.png",
+  "Coventry": "c/coventry.png",
+  "Crystal Palace": "c/crystal-palace.png",
+  "Deportivo": "c/deportivo-la-coruna.png",
+  "Dortmund": "c/borussia-dortmund.png",
+  "Eintracht Frankfurt": "c/eintracht-frankfurt.png",
+  "Elche": "c/elche.png",
+  "Espanyol": "c/espanyol.png",
+  "Everton": "c/everton.png",
+  "FSV Mainz 05": "c/fsv-mainz-05.png",
+  "Fulham": "c/fulham.png",
+  "Getafe": "c/getafe.png",
+  "Gladbach": "c/borussia-monchengladbach.png",
+  "Hamburg": "c/hamburger-sv.png",
+  "Hertha Berlin": "c/hertha-berlin.png",
+  "Hoffenheim": "c/1899-hoffenheim.png",
+  "Hull City": "c/hull-city.png",
+  "Ipswich": "c/ipswich.png",
+  "LASK Linz": "c/lask-linz.png",
+  "Le Havre": "c/le-havre.png",
+  "Leeds": "c/leeds.png",
+  "Lens": "c/lens.png",
+  "Levante": "c/levante.png",
+  "Leverkusen": "c/bayer-leverkusen.png",
+  "Lille": "c/lille.png",
+  "Liverpool": "c/liverpool.png",
+  "Lorient": "c/lorient.png",
+  "Man City": "c/manchester-city.png",
+  "Man United": "c/manchester-united.png",
+  "Málaga": "c/malaga.png",
+  "Napoli": "c/napoli.png",
+  "Newcastle": "c/newcastle.png",
+  "Nice": "c/nice.png",
+  "Nott'm Forest": "c/nottingham-forest.png",
+  "Osasuna": "c/osasuna.png",
+  "PSG": "c/paris-saint-germain.png",
+  "PSV": "c/psv.png",
+  "Paris FC": "c/paris-fc.png",
+  "Porto": "c/porto.png",
+  "Real Madrid": "c/real-madrid.png",
+  "Real Sociedad": "c/real-sociedad.png",
+  "Real Zaragoza": "c/real-zaragoza.png",
+  "Roma": "c/as-roma.png",
+  "SC Paderborn 07": "c/sc-paderborn-07.png",
+  "Sabah FK": "c/sabah.png",
+  "Slavia Prague": "c/slavia-prague.png",
+  "Sporting CP": "c/sporting-cp.png",
+  "Sporting Gijón": "c/sporting-gijon.png",
+  "Sunderland": "c/sunderland.png",
+  "Tottenham": "c/tottenham.png",
+  "Toulouse": "c/toulouse.png",
+  "Troyes": "c/estac-troyes.png",
+  "Valencia": "c/valencia.png",
+  "Villarreal": "c/villarreal.png",
+  "Werder Bremen": "c/werder-bremen.png",
+  "Auxerre": "c/auxerre.png",
+  "Galatasaray": "c/galatasaray.png",
+  "Exeter": "c/exeter.png",
+  "Stuttgart": "c/stuttgart.png",
+  "Betis": "c/betis.png",
+  "Real Ávila": "c/real-avila.png",
+  "AEK Athens": "c/aek-athens.png",
+  "Fenerbahçe": "c/fenerbahce.png",
+  "Manchester City": "c/manchester-city.png",
+  "Manchester United": "c/manchester-united.png",
+  "Bayern München": "c/bayern-munchen.png",
+  "Paris Saint-Germain": "c/paris-saint-germain.png",
+  "Borussia Dortmund": "c/borussia-dortmund.png",
+  "Nottingham Forest": "c/nottingham-forest.png",
+  "Atlético Madrid": "c/atletico-madrid.png",
+  "Athletic Club": "c/athletic-club.png",
+  "AS Roma": "c/as-roma.png",
+  "Borussia Mönchengladbach": "c/borussia-monchengladbach.png",
+  "Bayer Leverkusen": "c/bayer-leverkusen.png",
+  "Real Betis": "c/betis.png",
+  "VfB Stuttgart": "c/stuttgart.png",
+};
 
-function hashStr(s) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function crestImg(src, cls) {
+  return `<img class="crest ${cls}" src="/${esc(src)}" alt="" decoding="async" onerror="this.style.visibility='hidden'"/>`;
 }
 
-function monogramFromName(name, fallback) {
-  if (fallback && /^[A-Z0-9]{2,3}$/i.test(fallback.trim())) return fallback.trim().toUpperCase();
+function initials(name, fallback) {
+  if (fallback && /^[A-Z0-9]{2,3}$/i.test(String(fallback).trim())) return String(fallback).trim().toUpperCase();
   const clean = String(name || "FC").replace(/[^A-Za-z0-9 ]+/g, " ").trim();
   const parts = clean.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return (parts[0][0] + parts[1].slice(0, 2)).toUpperCase();
-  }
+  if (parts.length >= 2) return (parts[0][0] + parts[1].slice(0, 2)).toUpperCase();
   return clean.slice(0, 3).toUpperCase() || "FC";
-}
-
-function renderShieldSVG(label, kit, cls = "") {
-  const txt = String(label || "").slice(0, 3).toUpperCase();
-  const fz = txt.length <= 2 ? 12.5 : 10.5;
-  let accentEl = "";
-  if (kit.pattern === "split") {
-    accentEl = `<rect x="18" y="2" width="16" height="36" fill="${kit.accent}"/>`;
-  } else if (kit.pattern === "sash") {
-    accentEl = `<path d="M4 30 L30 4 L34 8 L8 34 Z" fill="${kit.accent}" opacity="0.85"/>`;
-  } else if (kit.pattern === "stripe") {
-    accentEl = `<rect x="15" y="2" width="6" height="8" fill="${kit.accent}"/>`;
-  } else {
-    accentEl = `<rect x="2" y="2" width="32" height="7" fill="${kit.accent}"/>`;
-  }
-  const clipId = "sh-" + hashStr(txt + kit.bg + kit.accent).toString(36);
-  return `<span class="crest shield ${cls}" aria-hidden="true"><svg viewBox="0 0 36 40" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="${clipId}"><path d="M3 4 L18 2 L33 4 L33 21 C33 30 25 36 18 38 C11 36 3 30 3 21 Z"/></clipPath></defs><g clip-path="url(#${clipId})"><rect x="0" y="0" width="36" height="40" fill="${kit.bg}"/>${accentEl}</g><path d="M3 4 L18 2 L33 4 L33 21 C33 30 25 36 18 38 C11 36 3 30 3 21 Z" fill="none" stroke="${kit.border}" stroke-width="1.6"/><text x="18" y="25.5" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-weight="800" font-size="${fz}" letter-spacing="0.03em" fill="${kit.text}">${txt}</text></svg></span>`;
 }
 
 export function clubShield(code, cls = "") {
   const c = String(code || "").toUpperCase();
-  const kit = CLUB_KITS[c] || OPP_PALETTE[hashStr(c) % OPP_PALETTE.length];
-  return renderShieldSVG(c, kit, cls);
+  const src = CLUB_CRESTS[c];
+  if (src) return crestImg(src, cls);
+  return `<span class="crest oinit ${cls}" aria-hidden="true">${esc(c.slice(0, 3))}</span>`;
 }
 
-export function opponentShield(name, initials, cls = "") {
-  const label = monogramFromName(name, initials);
-  if (CLUB_KITS[label]) return renderShieldSVG(label, CLUB_KITS[label], cls);
-  const kit = OPP_PALETTE[hashStr(String(name || label)) % OPP_PALETTE.length];
-  return renderShieldSVG(label, { ...kit, pattern: "band" }, cls);
+export function opponentShield(name, oi, cls = "") {
+  const n = String(name || "").trim();
+  const src = OPP_CRESTS[n] || CLUB_CRESTS[n.toUpperCase()];
+  if (src) return crestImg(src, cls);
+  return `<span class="crest oinit ${cls}" aria-hidden="true">${esc(initials(n, oi))}</span>`;
 }

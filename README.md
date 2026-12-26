@@ -82,6 +82,18 @@ On December 25, 2026 we replayed a finished match, Arsenal 3–2 Manchester Unit
 
 The extra 0.0000527 and 0.0000526 USDC on the payouts is interest from Blend.
 
+On December 26, 2026, Ultron settled a scheduled match live, after full time: Hull City 1–1 Liverpool (ESPN event 401878733, kickoff 17:30 UTC). Two of our own wallets took opposite sides before kickoff, with 50 USDC at 5x each. Liverpool was the away side, so the draw was scored 1–1 for `$LIV`.
+
+| What happened | Transaction |
+|---|---|
+| Long `#20` and short `#21` opened at 134.5032, before kickoff | [long](https://stellar.expert/explorer/testnet/tx/95d6fa3c9d6034422a4204222ff2de08048711281b5a07f65a4341746941850f) · [short](https://stellar.expert/explorer/testnet/tx/c1ab83a345d9fb2cbfa500ff8286b357f50476e8cec181abcbbbd5b4addacbf8) |
+| Oracle A reported 1–1 (report accepted, waiting for oracle B) | [oracle A](https://stellar.expert/explorer/testnet/tx/aa8712291333ad2aff24801ce47120a31134dce328d56adb2d1c9e6ebdf04c20) |
+| Oracle B reported 1–1, the match settled, and `$LIV` moved 134.5032 → 131.7189837 (−2.07%) | [settled](https://stellar.expert/explorer/testnet/tx/4c4e1cd6b69b9da4ebbc4508b1f966a0429416ee36d368b05d36d6befd77804e) |
+| The long was paid 44.8291119 USDC (50 − 5.1750001 loss + 0.0041120 interest) | [paid](https://stellar.expert/explorer/testnet/tx/aa6cfe9418eea8537ed280ff628f7ed355fe02754fbe7d6b464f8ee601f6a4f3) |
+| The short was paid 55.1791098 USDC (50 + 5.1750001 profit + 0.0041097 interest) | [paid](https://stellar.expert/explorer/testnet/tx/dfa30720d99cc4ed290406f22f6e86d86fc67903ef72f54ca3da75f829ba1940) |
+
+The −2.07% is the draw move stored for this match before kickoff (−207 bps): 1345032000 × 9793 / 10000 = 1317189837. The flat fallback for an unscheduled draw would have been −1%. Settlement cleared the kickoff lock, and both positions closed afterwards.
+
 Check it yourself. Neither command needs a key:
 
 ```bash

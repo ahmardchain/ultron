@@ -20,7 +20,7 @@
 
 ![Club News: live ESPN headlines for the eight listed clubs, with club filters](evidence/screenshot-news.png)
 
-## Try it in 2 minutes
+## For judges: try it in 2 minutes
 
 You don't need a wallet, a seed phrase or a faucet.
 

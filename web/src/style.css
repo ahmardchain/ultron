@@ -516,7 +516,8 @@ main{max-width:1320px}
 .searchres button:hover{background:rgba(255,255,255,.05)}
 
 @media(max-width:1000px){
-  .clubpage2{grid-template-columns:1fr}
+  .clubpage2{grid-template-columns:minmax(0,1fr)}
+  .clubpage2 > *, .clubmain, .clubmain > *, .clubpage2 .ticket{min-width:0;max-width:100%}
   .clubpage2 .ticket{position:static}
 }
 @media(max-width:720px){
@@ -988,3 +989,8 @@ body.menu-open .mobsearch{margin-top:2px}
   .mk-ls{padding:5px 7px;font-size:10px}
   .mk-feed{grid-template-columns:minmax(0,1fr)}
 }
+
+/* club page positions table: scroll inside its own box, never widen the page */
+.clubmain{min-width:0}
+.postable{overflow-x:auto;max-width:100%;min-width:0;-webkit-overflow-scrolling:touch}
+.confirm-close .actions .btn.danger{background:#E5484D;border-color:#E5484D;color:#fff}

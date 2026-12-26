@@ -572,7 +572,7 @@ function renderLanding() {
       <div class="panel glass">
         <div class="kicker">03 · Dual-oracle guard</div>
         <h3>Disagreement pauses the club</h3>
-        <p class="muted">The contract requires two separate oracle keys to agree before settlement. A conflicting score auto-pauses that club on-chain (live on $MCI right now); testnet demo keys read ESPN.</p>
+        <p class="muted">The contract requires two separate oracle keys to agree before settlement. A conflicting score auto-pauses that club on-chain, and the admin can pause or unpause any club with set_paused. Each club also has a 10,000 USDC max open-interest cap, enforced on-chain. All 8 clubs, including $MCI, are live and tradeable right now; testnet demo keys read ESPN.</p>
       </div>
     </div>
   </section>
@@ -753,7 +753,7 @@ function pnlEstimate(p) {
 
 function positionsTable(list, all = false) {
   if (!list.length) return `<div class="empty glass-inner">No positions yet.</div>`;
-  return `<div style="overflow-x:auto"><table class="table"><thead><tr><th>#</th>${all ? "<th>Club</th>" : ""}<th>Side</th><th>Margin</th><th>Entry</th><th>Now</th><th>Est. PnL</th><th>Status</th><th></th></tr></thead><tbody>
+  return `<div class="postable" style="overflow-x:auto;max-width:100%"><table class="table"><thead><tr><th>#</th>${all ? "<th>Club</th>" : ""}<th>Side</th><th>Margin</th><th>Entry</th><th>Now</th><th>Est. PnL</th><th>Status</th><th></th></tr></thead><tbody>
   ${list.map((p) => { const code = ID2CODE[p.club_id]; const e = pnlEstimate(p); return `<tr>
     <td class="num">${p.id}</td>${all ? `<td><a href="#/club/${code}"><b>$${code}</b></a></td>` : ""}
     <td><span class="tag ${e.shortSide ? "L" : "W"}">${e.shortSide ? "SHORT" : "LONG"} ${p.leverage_x}×</span></td>
@@ -1230,6 +1230,33 @@ function guardSheet(e, code) {
   }
 }
 
+function confirmCloseSheet(id) {
+  if (S.busy || !S.kp) return;
+  const p = S.positions.find((x) => String(x.id) === String(id) && x.open);
+  if (!p) return;
+  const code = ID2CODE[p.club_id];
+  const e = pnlEstimate(p);
+  const margin = Number(p.collateral) / 1e7;
+  const worth = margin + e.pnl;
+  const name = TEAMS[code]?.name || code;
+  const root = $("#sheet-root");
+  root.innerHTML = `<div class="scrim" data-close-sheet><div class="sheet glass confirm-close" role="dialog" aria-modal="true" aria-labelledby="cc-title">
+    <div class="icon info">i</div>
+    <h3 id="cc-title">Close this position?</h3>
+    <p>Your margin comes back from Blend with the interest it earned, plus your profit or minus your loss. Nothing is sent until you confirm.</p>
+    <div class="glass-inner" style="padding:6px 14px">
+      <div class="kv"><span>Club</span><span class="mono" style="font-size:12px">${esc(name)} ($${esc(code)}) · #${esc(p.id)}</span></div>
+      <div class="kv"><span>Side</span><span class="mono" style="font-size:12px">${e.shortSide ? "Short" : "Long"}</span></div>
+      <div class="kv"><span>Leverage</span><span class="mono" style="font-size:12px">${esc(p.leverage_x)}×</span></div>
+      <div class="kv"><span>Margin</span><span class="mono" style="font-size:12px">${fmt(margin)} USDC</span></div>
+      <div class="kv"><span>Worth</span><span class="mono" style="font-size:12px">${fmt(worth)} USDC</span></div>
+      <div class="kv"><span>Est. PnL</span><span class="mono ${e.pnl >= 0 ? "up" : "down"}" style="font-size:12px">${fmtPnl(e.pnl)} USDC</span></div>
+    </div>
+    <div class="actions"><button type="button" class="btn" data-close-cancel>Cancel</button><button type="button" class="btn primary danger" data-confirm-close="${esc(p.id)}">Confirm close</button></div>
+  </div></div>`;
+  root.querySelector("[data-close-cancel]")?.focus();
+}
+
 async function closePosition(id) {
   if (S.busy || !S.kp) return;
   S.busy = true;
@@ -1298,12 +1325,14 @@ function searchResults() {
 }
 document.addEventListener("focusin", (ev) => { if (ev.target.id === "clubsearch") { searchResults(); const b = $("#searchres"); if (b) b.hidden = false; } });
 document.addEventListener("click", (ev) => { if (!ev.target.closest(".searchwrap")) { const b = $("#searchres"); if (b) b.hidden = true; } });
-document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { const b = $("#searchres"); if (b) b.hidden = true; } if (ev.key === "Enter" && ev.target.id === "clubsearch") { const first = $("#searchres [data-go]"); if (first) { S.q = ""; go(first.dataset.go); } } });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { const b = $("#searchres"); if (b) b.hidden = true; if ($("#sheet-root")?.firstElementChild) closeSheet(); } if (ev.key === "Enter" && ev.target.id === "clubsearch") { const first = $("#searchres [data-go]"); if (first) { S.q = ""; go(first.dataset.go); } } });
 
 document.addEventListener("click", async (ev) => {
-  const el = ev.target.closest("[data-go],[data-demo],[data-hero],[data-hrange],[data-zlvl],[data-reset],[data-zoomgame],[data-unzoom],[data-vote],[data-trade],[data-league],[data-newsclub],[data-newsrefresh],[data-side],[data-amt],[data-range],[data-close],[data-guard],[data-sheet-action],[data-close-sheet],#place,#refund,#newwallet,[data-pftab],[data-pfrange],[data-pfshare]");
+  const el = ev.target.closest("[data-go],[data-demo],[data-hero],[data-hrange],[data-zlvl],[data-reset],[data-zoomgame],[data-unzoom],[data-vote],[data-trade],[data-league],[data-newsclub],[data-newsrefresh],[data-side],[data-amt],[data-range],[data-close],[data-guard],[data-sheet-action],[data-close-sheet],[data-close-cancel],[data-confirm-close],#place,#refund,#newwallet,[data-pftab],[data-pfrange],[data-pfshare]");
   if (!el) return;
   if (el.hasAttribute("data-close-sheet") && ev.target === el) return closeSheet();
+  if (el.hasAttribute("data-close-cancel")) return closeSheet();
+  if (el.dataset.confirmClose !== undefined) { const id = el.dataset.confirmClose; closeSheet(); return closePosition(id); }
   if (el.dataset.sheetAction !== undefined) { const a = el.dataset.sheetAction; closeSheet(); if (a !== "close") go(a); return; }
   if (el.dataset.hero) { if (S.hero !== el.dataset.hero) { S.hero = el.dataset.hero; S.hz = { zoom: null, level: 1 }; } return render(); }
   if (el.dataset.hrange) { const sc = el.dataset.scope; if (sc === "club") S.range = el.dataset.hrange; else S.hrange = el.dataset.hrange; const z = zoomState(sc); z.zoom = null; z.level = 1; return render(); }
@@ -1325,7 +1354,7 @@ document.addEventListener("click", async (ev) => {
   if (el.dataset.amt) { const v = el.dataset.amt; S.ticket.amount = v === "max" ? Math.max(0, Math.floor(C.fromStroops(S.balance) - 2)) : Number(v); return render(); }
   if (el.dataset.range) { S.range = el.dataset.range; return render(); }
   if (el.dataset.guard) return guardCheck(el.dataset.guard);
-  if (el.dataset.close) return closePosition(el.dataset.close);
+  if (el.dataset.close) return confirmCloseSheet(el.dataset.close);
   if (el.id === "place") return placeOrder(S.route.arg);
   if (el.id === "refund" && S.kp) { try { await C.fundDemoWalletUsdc(S.kp); } catch (e) { toast(e.message); } await refreshWallet(); toast("Balance: " + fmt(C.fromStroops(S.balance)) + " USDC"); return render(); }
   if (el.id === "newwallet") { localStorage.removeItem("ultron-demo-secret"); S.kp = null; try { await createDemoWallet(); } catch (e) { toast(e.message); } return render(); }

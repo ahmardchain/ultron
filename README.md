@@ -28,7 +28,7 @@ You don't need a wallet, a seed phrase or a faucet.
 2. Open [Barcelona](https://ultron-stellar.vercel.app/#/club/BAR), enter `20` and click **Long Barcelona**. This sends a real testnet transaction, and the pop-up links to it.
 3. Open **Portfolio** and click **Close**. Your USDC comes back with the interest it earned.
 
-**Use Barcelona, Real Madrid, PSG or Bayern while judging.** They have no match before January 2, 2027. Liverpool, Chelsea and Arsenal lock when their next matches kick off (from December 26). Man City is paused on purpose, to show what happens when the two score reports disagree.
+**Use Barcelona, Real Madrid, PSG or Bayern while judging.** They have no match before January 2, 2027. Liverpool, Chelsea and Arsenal lock when their next matches kick off (from December 26). All 8 clubs, including Man City, are live and tradeable right now. The contract still supports per-club pause controls (`set_paused`), used when two score reports disagree, and caps each club at 10,000 USDC max open interest, enforced on-chain.
 
 ## Why it exists
 

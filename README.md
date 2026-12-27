@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | **Try it** | [ultron-stellar.vercel.app](https://ultron-stellar.vercel.app/#/markets), no wallet needed |
-| **Watch it** | [95-second demo video](https://youtu.be/_tYRUy7F_Oc) |
+| **Watch it** | [71-second demo video](https://youtu.be/3UZ28GSry7M) |
 | **Check it** | [Contract on Stellar Expert](https://stellar.expert/explorer/testnet/contract/CAECCPN5RF27XKCWITSPLJGXU566EWV5JJHSADTUBGYR5PIRSCOJWACB) · [every claim and its proof](CLAIMS.md) |
 | **Built for** | [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) |
 | **Network** | Stellar testnet, Protocol 30. No real money. |

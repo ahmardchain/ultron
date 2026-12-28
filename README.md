@@ -28,7 +28,7 @@ You don't need a wallet, a seed phrase or a faucet.
 2. Open [Barcelona](https://ultron-stellar.vercel.app/#/club/BAR), enter `20` and click **Long Barcelona**. This sends a real testnet transaction, and the pop-up links to it.
 3. Open **Portfolio** and click **Close**. Your USDC comes back with the interest it earned.
 
-**Use Barcelona, Real Madrid, PSG or Bayern while judging.** They have no match before January 2, 2027. Liverpool, Chelsea and Arsenal lock when their next matches kick off (from December 26). All 8 clubs, including Man City, are live and tradeable right now. The contract still supports per-club pause controls (`set_paused`), used when two score reports disagree, and caps each club at 10,000 USDC max open interest, enforced on-chain.
+**All 8 clubs, including Man City, are live and tradeable right now.** The next kickoff locks are Manchester City at Everton (Tue Dec 29, 21:15 WAT), Arsenal at Fulham (Wed Dec 30, 20:30 WAT), and Chelsea at Ipswich and Liverpool at Aston Villa (Wed Dec 30, 21:15 WAT). Barcelona, Real Madrid, PSG and Bayern have no match before January 2, 2027. The contract still supports per-club pause controls (`set_paused`), used when two score reports disagree, and caps each club at 10,000 USDC max open interest, enforced on-chain.
 
 ## Why it exists
 
@@ -94,10 +94,10 @@ On December 26, 2026, Ultron settled a scheduled match live, after full time: Hu
 
 The −2.07% is the draw move stored for this match before kickoff (−207 bps): 1345032000 × 9793 / 10000 = 1317189837. The flat fallback for an unscheduled draw would have been −1%. Settlement cleared the kickoff lock, and both positions closed afterwards.
 
-Check it yourself. Neither command needs a key:
+Check it yourself. Neither command needs a key. `./scripts/verify` needs the Stellar CLI (`stellar`, version 27 or newer, for `stellar xdr decode`), `jq`, `curl` and `python3`:
 
 ```bash
-./scripts/verify                 # 34 checks against the live contract
+./scripts/verify                 # 34 checks against the live contract; expect "34 passed, 0 failed"
 cd contracts && cargo test       # 25 contract tests
 ```
 

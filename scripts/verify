@@ -97,7 +97,7 @@ LOCKED_FUTURE=$(view get_clubs | jq --argjson now "$NOW" '[.[] | select((.next_k
 CF=$(jq -r '.transactions[]|select(.step|startswith("5d."))|.hash' $PROOF)
 events "$CF" | grep -q "oracle_conflict club=3" && ok "conflicting oracle scores emitted oracle_conflict ($CF)" || bad "no conflict event"
 MCI=$(view get_club --club_id 3)
-echo "$MCI" | jq -e '.paused==true' >/dev/null && ok "\$MCI paused after oracle conflict" || echo "INFO  \$MCI paused=$(echo "$MCI" | jq .paused) (admin may have unpaused)"
+echo "$MCI" | jq -e '.paused==false' >/dev/null && ok "\$MCI is unpaused and tradeable (paused=false; the oracle-conflict pause was lifted)" || bad "\$MCI paused=$(echo "$MCI" | jq .paused), expected unpaused"
 
 SE=$(jq -r '.transactions[]|select(.step|startswith("3b."))|.hash' $PROOF)
 events "$SE" | grep -q "match_settled club=1" && ok "dual-oracle settlement recorded ($SE): $(events "$SE" | grep match_settled)" || bad "no settlement"

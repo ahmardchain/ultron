@@ -5,7 +5,7 @@ Every major claim in the [README](README.md), with the contract function, unit t
 ## Re-check everything at once
 
 ```bash
-./scripts/verify          # read-only, no keys; expect "34 passed, 0 failed"
+./scripts/verify          # read-only, no keys; needs stellar CLI, jq, curl and python3; expect "34 passed, 0 failed"
 cd contracts && cargo test  # expect "25 passed"
 ```
 
@@ -73,7 +73,7 @@ cd contracts && cargo test  # expect "25 passed"
 
 - Testnet only. Both oracle keys are held by the project. Kickoffs are scheduled by the admin key.
 - Chart curves, sparklines and the Win/Draw/Lose split are modeled; the chart is anchored to the live on-chain price.
-- No outside testers are counted yet. See [Honest limits](README.md#honest-limits-and-declared-testnet-scope).
+- No outside testers are counted yet. See [Honest limits](README.md#whats-real-and-what-isnt).
 
 ## Payout and schedule guards (live on the deployed contract)
 

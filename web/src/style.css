@@ -994,3 +994,19 @@ body.menu-open .mobsearch{margin-top:2px}
 .clubmain{min-width:0}
 .postable{overflow-x:auto;max-width:100%;min-width:0;-webkit-overflow-scrolling:touch}
 .confirm-close .actions .btn.danger{background:#E5484D;border-color:#E5484D;color:#fff}
+
+/* Verified on-chain proof blocks on Portfolio and Feed */
+.vf{margin-top:40px;min-width:0}
+.vf-feed{margin-top:0;margin-bottom:28px}
+.vf-head h2{margin:0;font-size:18px;letter-spacing:-.01em;font-weight:650}
+.vf-head p{margin:6px 0 0;font-size:13px;line-height:1.5;max-width:780px}
+.vf .tp-tablewrap{margin-top:14px}
+.vf-note{margin-top:3px;font-size:11.5px;line-height:1.35;white-space:normal}
+.vf-score{margin:8px 0 0;font-size:14px}
+.vf-table td{white-space:nowrap}
+.vf-table td.tp-c-club{white-space:normal}
+@media(max-width:720px){
+  .vf{margin-top:28px}
+  .vf-feed{margin-bottom:22px}
+  .vf-head h2{font-size:16px}
+}

@@ -1071,7 +1071,8 @@ function renderPortfolio() {
       ${hasWallet ? `<a class="tp-wallet mono" href="#/you" title="Wallet, contracts and proof details">${short(S.kp.publicKey(), 6)} →</a>` : ""}
     </section>
   </aside>
-  </div>`;
+  </div>
+  ${verifiedPnlBlock()}`;
 }
 
 function pfShareText(id) {
@@ -1093,11 +1094,178 @@ async function pfShare(btn) {
   setTimeout(() => { btn.textContent = "Share"; btn.classList.remove("copied"); }, 1400);
 }
 
+
+// ---- Verified on-chain proof, visible with no wallet ----
+// Closed rows are the real testnet closes in README.md and CLAIMS.md.
+// Settlement rows start from the verified get_settlement records, then refresh from the live contract.
+const PROOF_CLOSES = [
+  { id: 20, code: "LIV", side: "Long", lev: 5, margin: 50, entry: 1345032000, exit: 1317189837, pnl: -5.1750001, yld: 0.0041120, payout: 44.8291119, tx: "aa6cfe9418eea8537ed280ff628f7ed355fe02754fbe7d6b464f8ee601f6a4f3", note: "Liverpool 1–1 Hull City" },
+  { id: 21, code: "LIV", side: "Short", lev: 5, margin: 50, entry: 1345032000, exit: 1317189837, pnl: 5.1750001, yld: 0.0041097, payout: 55.1791098, tx: "dfa30720d99cc4ed290406f22f6e86d86fc67903ef72f54ca3da75f829ba1940", note: "Liverpool 1–1 Hull City" },
+  { id: 1, code: "ARS", side: "Long", lev: 5, margin: 100, entry: 3623500000, exit: 3768440000, pnl: 20, yld: 0.0000527, payout: 120.0000527, tx: "bcbe22d52cfc1feea9a4db2c59eaeee22a83223a1fa6abd4cd64908fb7712fed", note: "Arsenal 3–2 Manchester United" },
+  { id: 2, code: "ARS", side: "Short", lev: 5, margin: 100, entry: 3623500000, exit: 3768440000, pnl: -20, yld: 0.0000526, payout: 80.0000526, tx: "ae8410d075dab9a260fa6c6d99f19ad50693fffc6db990424621f145affb002a", note: "Arsenal 3–2 Manchester United" },
+];
+const PROOF_SETTLEMENTS = [
+  { club: "CHE", clubId: 4, matchId: 401878736, score: "3–1 at Coventry", res: "W", old: 744900000, neu: 764788830, bps: 267, tx: "055542bc412ae95c6b473b731341ad752ae31bf681a4b4f42047430b7d2dfa10", settledAt: 1798488511 },
+  { club: "MCI", clubId: 3, matchId: 401878732, score: "2–1 at Newcastle", res: "W", old: 1917400000, neu: 1977606360, bps: 314, tx: "5e646aaead95dcd12401cfdf17f5813bf2f5683836f21ec4b64dbbaf650d85cd", settledAt: 1798488501 },
+  { club: "ARS", clubId: 1, matchId: 401878735, score: "1–1 at Crystal Palace", res: "D", old: 3768440000, neu: 3680635348, bps: -233, tx: "8ad9e4f4935f0e1410bbf27a3c2b952cdb507217ed31b1e00a8cdc79031633a3", settledAt: 1798488486 },
+  { club: "LIV", clubId: 2, matchId: 401878733, score: "1–1 vs Hull City", res: "D", old: 1345032000, neu: 1317189837, bps: -207, tx: "4c4e1cd6b69b9da4ebbc4508b1f966a0429416ee36d368b05d36d6befd77804e", settledAt: 1798313360 },
+];
+const settleLive = { status: "idle", rows: PROOF_SETTLEMENTS.map((r) => ({ ...r })) };
+
+function proofPrice(stroops) {
+  const n = Number(stroops) / 1e7;
+  let s = n.toFixed(7).replace(/0+$/, "");
+  const dec = s.split(".")[1] || "";
+  if (dec.length < 4) s = n.toFixed(4);
+  if (s.endsWith(".")) s = s.slice(0, -1);
+  return s;
+}
+function proofNum(n, signed) {
+  const v = Number(n);
+  const z = Math.abs(v) < 1e-12;
+  let s = Math.abs(v).toFixed(7).replace(/0+$/, "");
+  const dec = s.split(".")[1] || "";
+  if (dec.length < 2) s = Math.abs(v).toFixed(2);
+  if (s.endsWith(".")) s += "00";
+  const sign = signed ? (z || v > 0 ? "+" : "−") : (v < 0 ? "−" : "");
+  return sign + s;
+}
+function proofWhen(ts) {
+  const ms = Number(ts) * 1000;
+  if (!Number.isFinite(ms) || ms <= 0) return "";
+  const d = new Date(ms);
+  const day = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Lagos" });
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Lagos" });
+  return day + " " + time + " WAT";
+}
+const proofTx = (hash) => `<a class="tp-act" target="_blank" rel="noopener" href="${C.EXPLORER_TX(hash)}">Tx ↗</a>`;
+function bpsFromPrices(oldP, newP) {
+  const o = Number(oldP);
+  if (!o) return 0;
+  return Math.round(((Number(newP) - o) / o) * 10000);
+}
+function bpsLabel(bps) {
+  const n = Number(bps) || 0;
+  return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n) + " bps";
+}
+
+async function ensureSettlements() {
+  if (settleLive.status !== "idle") return;
+  settleLive.status = "loading";
+  try {
+    const next = [];
+    for (const base of PROOF_SETTLEMENTS) {
+      const live = await C.read("get_settlement", [C.scU64(base.matchId), C.scU32(base.clubId)]);
+      if (!live || live.match_id == null) { next.push({ ...base }); continue; }
+      const old = Number(live.old_price);
+      const neu = Number(live.new_price);
+      next.push({
+        ...base,
+        old,
+        neu,
+        bps: bpsFromPrices(old, neu),
+        settledAt: Number(live.settled_at) || base.settledAt,
+        goalsFor: Number(live.goals_for),
+        goalsAgainst: Number(live.goals_against),
+        live: true,
+      });
+    }
+    settleLive.rows = next;
+    settleLive.status = "ok";
+  } catch {
+    settleLive.rows = PROOF_SETTLEMENTS.map((r) => ({ ...r }));
+    settleLive.status = "fallback";
+  }
+  if (S.route.page === "feed") render();
+}
+
+function verifiedPnlBlock() {
+  const rows = PROOF_CLOSES;
+  const table = `<div class="tp-tablewrap"><table class="tp-table vf-table"><thead><tr>
+    <th>Club</th><th>Side</th><th>Leverage</th><th>Margin</th><th>Entry → Exit</th><th>Realized P&amp;L</th><th>Blend yield</th><th>Payout</th><th></th>
+  </tr></thead><tbody>
+  ${rows.map((r) => {
+    const sh = r.side === "Short";
+    return `<tr class="${sh ? "short" : "long"}">
+      <td class="tp-c-club"><a class="tp-club" href="#/club/${r.code}">${clubShield(r.code, "sm")}<b>$${r.code}</b></a><div class="vf-note muted">${esc(r.note)} · #${r.id}</div></td>
+      <td><span class="tp-badge ${sh ? "short" : "long"}">${sh ? "SHORT" : "LONG"}</span></td>
+      <td class="mono">${r.lev}×</td>
+      <td class="mono">${proofNum(r.margin)} USDC</td>
+      <td class="mono">${proofPrice(r.entry)} → ${proofPrice(r.exit)}</td>
+      <td class="mono ${pfCls(r.pnl)}">${proofNum(r.pnl, true)} USDC</td>
+      <td class="mono">+${proofNum(r.yld)}</td>
+      <td class="mono">${proofNum(r.payout)} USDC</td>
+      <td class="tp-c-act">${proofTx(r.tx)}</td>
+    </tr>`;
+  }).join("")}
+  </tbody></table></div>`;
+  const cards = `<div class="tp-cards vf-cards">${rows.map((r) => {
+    const sh = r.side === "Short";
+    return `<article class="tp-card ${sh ? "short" : "long"}">
+      <div class="tp-card-top"><a class="tp-club" href="#/club/${r.code}">${clubShield(r.code, "sm")}<b>$${r.code}</b></a><span class="tp-badge ${sh ? "short" : "long"}">${sh ? "SHORT" : "LONG"} ${r.lev}×</span><span class="mono tp-card-profit ${pfCls(r.pnl)}">${proofNum(r.pnl, true)}</span></div>
+      <div class="vf-note muted">${esc(r.note)} · #${r.id}</div>
+      <dl class="tp-card-grid">
+        <div><dt>Margin</dt><dd class="mono">${proofNum(r.margin)} USDC</dd></div>
+        <div><dt>Payout</dt><dd class="mono">${proofNum(r.payout)} USDC</dd></div>
+        <div><dt>Entry</dt><dd class="mono">${proofPrice(r.entry)}</dd></div>
+        <div><dt>Exit</dt><dd class="mono">${proofPrice(r.exit)}</dd></div>
+        <div><dt>Blend yield</dt><dd class="mono">+${proofNum(r.yld)}</dd></div>
+      </dl>
+      <div class="tp-card-foot"><span class="muted">Realized P&amp;L <span class="mono ${pfCls(r.pnl)}">${proofNum(r.pnl, true)} USDC</span></span>${proofTx(r.tx)}</div>
+    </article>`;
+  }).join("")}</div>`;
+  return `<section class="vf" aria-labelledby="vf-pnl">
+    <div class="vf-head">
+      <h2 id="vf-pnl">Verified Testnet P&amp;L (Settled On-Chain)</h2>
+      <p class="muted">Real closed trades on this Stellar Testnet contract: the live Liverpool 1–1 Hull City settlement and the Arsenal proof closes, so match-driven profit and loss can be checked without waiting for kickoff.</p>
+    </div>
+    ${table}${cards}
+  </section>`;
+}
+
+function verifiedSettlementsBlock() {
+  const rows = settleLive.rows;
+  const source = settleLive.status === "ok"
+    ? "Read live from get_settlement on Stellar Testnet."
+    : settleLive.status === "loading"
+      ? "Showing the verified on-chain records while get_settlement is read from Stellar Testnet."
+      : "Verified get_settlement records from Stellar Testnet.";
+  const table = `<div class="tp-tablewrap"><table class="tp-table vf-table"><thead><tr>
+    <th>Club</th><th>Match</th><th>Old → New price</th><th>Move</th><th>Settled</th><th></th>
+  </tr></thead><tbody>
+  ${rows.map((r) => `<tr class="${r.bps < 0 ? "short" : "long"}">
+    <td class="tp-c-club"><a class="tp-club" href="#/club/${r.club}">${clubShield(r.club, "sm")}<b>$${r.club}</b></a></td>
+    <td>${esc(r.score)}</td>
+    <td class="mono">${proofPrice(r.old)} → ${proofPrice(r.neu)}</td>
+    <td class="mono ${r.bps > 0 ? "up" : r.bps < 0 ? "down" : ""}">${bpsLabel(r.bps)}</td>
+    <td class="mono muted">${esc(proofWhen(r.settledAt))}</td>
+    <td class="tp-c-act">${proofTx(r.tx)}</td>
+  </tr>`).join("")}
+  </tbody></table></div>`;
+  const cards = `<div class="tp-cards vf-cards">${rows.map((r) => `<article class="tp-card ${r.bps < 0 ? "short" : "long"}">
+    <div class="tp-card-top"><a class="tp-club" href="#/club/${r.club}">${clubShield(r.club, "sm")}<b>$${r.club}</b></a><span class="mono tp-card-profit ${r.bps > 0 ? "up" : r.bps < 0 ? "down" : ""}">${bpsLabel(r.bps)}</span></div>
+    <p class="vf-score">${esc(r.score)}</p>
+    <dl class="tp-card-grid">
+      <div><dt>Old price</dt><dd class="mono">${proofPrice(r.old)}</dd></div>
+      <div><dt>New price</dt><dd class="mono">${proofPrice(r.neu)}</dd></div>
+    </dl>
+    <div class="tp-card-foot"><span class="muted mono">${esc(proofWhen(r.settledAt))}</span>${proofTx(r.tx)}</div>
+  </article>`).join("")}</div>`;
+  return `<section class="vf vf-feed" aria-labelledby="vf-settle">
+    <div class="vf-head">
+      <h2 id="vf-settle">Verified On-Chain Settlements</h2>
+      <p class="muted">${source} Each row is a real 2-of-2 settlement stored by this contract, with the price before and after.</p>
+    </div>
+    ${table}${cards}
+  </section>`;
+}
+
 function renderFeed() {
+  ensureSettlements();
   const items = [];
   for (const code of CODES) for (const r of TEAMS[code].results.slice(0, 3)) items.push({ code, ...r });
   items.sort((a, b) => b.t - a.t);
-  app.innerHTML = `<div class="section-title" style="margin-top:0"><h2>Feed</h2><span class="muted" style="font-size:13px">Results and how they moved each club</span></div>
+  app.innerHTML = `${verifiedSettlementsBlock()}<div class="section-title"><h2>Feed</h2><span class="muted" style="font-size:13px">Results and how they moved each club</span></div>
   <div class="feed"><div>${items.slice(0, 18).map((r) => { const t = TEAMS[r.code]; return `<article class="post glass">
     <div class="who">${clubShield(r.code, "sm")}<b>${r.code}</b><span class="muted" style="font-size:12.5px">${esc(matchDay(r))}</span><span class="tag ${r.res}" style="margin-left:auto">${r.res === "W" ? "WIN" : r.res === "L" ? "LOSS" : "DRAW"}</span></div>
     <p style="margin:10px 0 4px;font-size:16px">${esc(t.name)} ${esc(r.score)} ${esc(r.opp)}${r.pens ? " (pens)" : ""}</p>${r.comp ? `<div class="muted" style="font-size:12px">${esc(r.comp)} · ${r.home === false ? "away" : "home"}</div>` : ""}

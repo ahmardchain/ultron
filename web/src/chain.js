@@ -85,6 +85,8 @@ const addr = (a) => new Address(a).toScVal();
 const i128 = (v) => nativeToScVal(BigInt(v), { type: "i128" });
 const u32 = (v) => nativeToScVal(Number(v), { type: "u32" });
 const u64 = (v) => nativeToScVal(BigInt(v), { type: "u64" });
+export const scU64 = u64;
+export const scU32 = u32;
 
 function norm(v) {
   if (typeof v === "bigint") return v.toString();

@@ -152,6 +152,10 @@ npm ci && npm run dev
 
 Needs Node 22.12 or newer. There are no environment variables to set. Contract builds, tools and score reporting are covered in [`AGENTS.md`](AGENTS.md).
 
+## Use of AI
+
+AI coding assistants (Cursor and Grok Bot) were used during development for scaffolding, Soroban and frontend implementation, unit tests, end-to-end QA, and documentation. Product direction, architecture, Stellar and Blend integration choices, UI design review, and every commit, deployment, and testnet transaction were directed and verified by the author. Every claim in this repo is independently verifiable via `cargo test` (25 tests) and `./scripts/verify` (34 live testnet checks).
+
 ## What's next
 
 1. Score reports from independent operators.

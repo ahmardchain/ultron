@@ -143,7 +143,7 @@ The code is in [`lib.rs`](contracts/contracts/ultron-market/src/lib.rs).
 - **Profits are limited by the reserve,** which started with 500 test USDC, plus other traders' losses.
 - The contract hasn't been audited.
 
-## Run it yourself
+## How to run
 
 ```bash
 git clone https://github.com/ahmardchain/ultron && cd ultron/web

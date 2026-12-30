@@ -28,7 +28,7 @@ You don't need a wallet, a seed phrase or a faucet.
 2. Open [Barcelona](https://ultron-stellar.vercel.app/#/club/BAR), enter `20` and click **Long Barcelona**. This sends a real testnet transaction, and the pop-up links to it.
 3. Open **Portfolio** and click **Close**. Your USDC comes back with the interest it earned.
 
-**All 8 clubs, including Man City, are live and tradeable right now.** The next kickoff locks are Manchester City at Everton (Tue Dec 29, 21:15 WAT), Arsenal at Fulham (Wed Dec 30, 20:30 WAT), and Chelsea at Ipswich and Liverpool at Aston Villa (Wed Dec 30, 21:15 WAT). Barcelona, Real Madrid, PSG and Bayern have no match before January 2, 2027. The contract still supports per-club pause controls (`set_paused`), used when two score reports disagree, and caps each club at 10,000 USDC max open interest, enforced on-chain.
+**All 8 clubs, including Man City, are live and tradeable right now.** The next kickoff locks are Manchester City vs Tottenham Hotspur (Sun Jan 3, 2027, 17:30 WAT), Arsenal at Fulham (Wed Dec 30, 20:30 WAT), and Chelsea at Ipswich and Liverpool at Aston Villa (Wed Dec 30, 21:15 WAT). Barcelona, Real Madrid, PSG and Bayern have no match before January 2, 2027. The contract still supports per-club pause controls (`set_paused`), used when two score reports disagree, and caps each club at 10,000 USDC max open interest, enforced on-chain.
 
 ## Why it exists
 

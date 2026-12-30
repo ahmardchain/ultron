@@ -998,6 +998,7 @@ function pfBlendView() {
 }
 
 function renderPortfolio() {
+  ensureSettlements();
   const hasWallet = !!S.kp;
   if (hasWallet) pfEnsureHistory();
   const closes = hasWallet && pfHist.trader === S.kp.publicKey() ? pfHist.closes : new Map();
@@ -1072,7 +1073,8 @@ function renderPortfolio() {
     </section>
   </aside>
   </div>
-  ${verifiedPnlBlock()}`;
+  ${verifiedPnlBlock()}
+  ${verifiedSettlementsBlock()}`;
 }
 
 function pfShareText(id) {
@@ -1105,6 +1107,7 @@ const PROOF_CLOSES = [
   { id: 2, code: "ARS", side: "Short", lev: 5, margin: 100, entry: 3623500000, exit: 3768440000, pnl: -20, yld: 0.0000526, payout: 80.0000526, tx: "ae8410d075dab9a260fa6c6d99f19ad50693fffc6db990424621f145affb002a", note: "Arsenal 3–2 Manchester United" },
 ];
 const PROOF_SETTLEMENTS = [
+  { club: "MCI", clubId: 3, matchId: 401879192, score: "0–0 at Everton", res: "D", old: 1977606360, neu: 1944778094, bps: -166, tx: "010b4ba2f13f0786df56b441f78eb4f28553c773feb6a4e5d31fbfc19d70e72e", settledAt: 1798635792 },
   { club: "CHE", clubId: 4, matchId: 401878736, score: "3–1 at Coventry", res: "W", old: 744900000, neu: 764788830, bps: 267, tx: "055542bc412ae95c6b473b731341ad752ae31bf681a4b4f42047430b7d2dfa10", settledAt: 1798488511 },
   { club: "MCI", clubId: 3, matchId: 401878732, score: "2–1 at Newcastle", res: "W", old: 1917400000, neu: 1977606360, bps: 314, tx: "5e646aaead95dcd12401cfdf17f5813bf2f5683836f21ec4b64dbbaf650d85cd", settledAt: 1798488501 },
   { club: "ARS", clubId: 1, matchId: 401878735, score: "1–1 at Crystal Palace", res: "D", old: 3768440000, neu: 3680635348, bps: -233, tx: "8ad9e4f4935f0e1410bbf27a3c2b952cdb507217ed31b1e00a8cdc79031633a3", settledAt: 1798488486 },
@@ -1176,7 +1179,7 @@ async function ensureSettlements() {
     settleLive.rows = PROOF_SETTLEMENTS.map((r) => ({ ...r }));
     settleLive.status = "fallback";
   }
-  if (S.route.page === "feed") render();
+  if (S.route.page === "feed" || S.route.page === "portfolio") render();
 }
 
 function verifiedPnlBlock() {

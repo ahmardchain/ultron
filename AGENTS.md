@@ -39,7 +39,7 @@ stellar contract build
 ## Judge demo (no wallet extension)
 Open https://ultron-stellar.vercel.app, click **Launch app →** (or open `#/markets`), click **Try demo wallet**, open **Barcelona (`$BAR`)** (https://ultron-stellar.vercel.app/#/club/BAR), place a Long or Short, then close it from **Portfolio**.
 
-All 8 clubs, including `$MCI`, are unpaused and tradeable right now. `$MCI` was paused by the oracle conflict test and later unpaused. The next kickoff locks are `$MCI` vs Tottenham Hotspur (Sun Jan 3, 2027, 17:30 WAT), `$ARS` at Fulham (Wed Dec 30, 20:30 WAT), and `$CHE` at Ipswich and `$LIV` at Aston Villa (Wed Dec 30, 21:15 WAT). `$BAR`, `$RMA`, `$PSG` and `$BAY` have no kickoff before Jan 2, 2027. A club locks on-chain at its next kickoff until the 2-of-2 oracle settles that match (`MatchInProgress`, #21).
+All 8 clubs, including `$MCI`, are unpaused and tradeable right now. `$MCI` was paused by the oracle conflict test and later unpaused. The next kickoff locks are `$MCI` vs Tottenham Hotspur (Sun Jan 3, 2027, 17:30 WAT), `$ARS` vs Ipswich Town (Sat Jan 2, 2027, 16:00 WAT), `$LIV` vs Coventry City (Sat Jan 2, 2027, 16:00 WAT), and `$CHE` vs Newcastle United (Sun Jan 3, 2027, 15:00 WAT). `$BAR`, `$RMA`, `$PSG` and `$BAY` have no kickoff before Jan 2, 2027. A club locks on-chain at its next kickoff until the 2-of-2 oracle settles that match (`MatchInProgress`, #21).
 
 ## Deployed
 - Contract: `CAECCPN5RF27XKCWITSPLJGXU566EWV5JJHSADTUBGYR5PIRSCOJWACB` (testnet), wasm hash `4dbabe4a76b637aca964d8714079ad0e9c05191be758b81b526b002814bbfc71``
